@@ -2,7 +2,9 @@ import * as pdfjsLib from 'pdfjs-dist';
 import mammoth from 'mammoth';
 
 // Set up PDF.js worker
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
+// Use Vite's ?url suffix to obtain the asset URL for the worker file
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 /**
  * Extract text from a PDF file.
@@ -64,4 +66,4 @@ export async function parseResumeFile(file) {
 /**
  * Get supported file extensions as accept string for file input.
  */
-export const SUPPORTED_FILE_TYPES = '.pdf,.docx,.doc,.txt';
+export const SUPPORTED_FILE_TYPES = '.pdf,.docx,.txt'; // .doc removed – not supported by mammoth

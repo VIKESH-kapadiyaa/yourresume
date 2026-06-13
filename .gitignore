@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment variables (API keys)
+.env
+.env.*
+
+# Test files
+sample_resume.txt

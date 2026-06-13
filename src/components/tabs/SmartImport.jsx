@@ -4,6 +4,27 @@ import { parseResumeFile, SUPPORTED_FILE_TYPES } from '../../utils/fileParser';
 import { callAI } from '../../utils/aiClient';
 import useResumeStore from '../../store/useResumeStore';
 
+// Helper to safely extract a JSON object from AI text output
+function extractJSON(text) {
+  const firstBrace = text.indexOf('{');
+  if (firstBrace === -1) throw new Error('AI did not return JSON object.');
+  let depth = 0;
+  for (let i = firstBrace; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') depth--;
+    if (depth === 0) {
+      const jsonStr = text.slice(firstBrace, i + 1);
+      try {
+        return JSON.parse(jsonStr);
+      } catch (e) {
+        throw new Error('Failed to parse AI JSON response.');
+      }
+    }
+  }
+  throw new Error('Unbalanced JSON braces in AI response.');
+}
+
+
 const IMPORT_PROMPT = `You are a resume parser. I will give you the raw text extracted from a resume document. Parse it into a structured JSON object with EXACTLY this format:
 
 {
@@ -95,17 +116,15 @@ const SmartImport = ({ onComplete }) => {
         'You are a precise resume parser. Output ONLY valid JSON. No markdown, no explanation.'
       );
 
-      // Step 3: Parse JSON from AI response
-      const jsonMatch = result.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('AI did not return valid JSON. Please try again.');
-      }
-
-      const parsed = JSON.parse(jsonMatch[0]);
+      // Step 3: Parse JSON from AI response using a safe extractor
+      const parsed = extractJSON(result);
       setParsedData(parsed);
       setStep('review');
     } catch (err) {
       setError(err.message);
+      // Reset UI state to allow re‑upload of the same file
+      setExtractedText('');
+      if (fileRef.current) fileRef.current.value = '';
       setStep('upload');
     } finally {
       setLoading(false);
@@ -124,19 +143,19 @@ const SmartImport = ({ onComplete }) => {
     setStep('parsing');
 
     try {
+      // Step 2: Send to AI for parsing
       const result = await callAI(
         IMPORT_PROMPT + text,
         'You are a precise resume parser. Output ONLY valid JSON. No markdown, no explanation.'
       );
 
-      const jsonMatch = result.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('AI did not return valid JSON.');
-
-      const parsed = JSON.parse(jsonMatch[0]);
+      const parsed = extractJSON(result);
       setParsedData(parsed);
       setStep('review');
     } catch (err) {
       setError(err.message);
+      // Reset UI state for paste mode as well
+      setExtractedText('');
       setStep('upload');
     } finally {
       setLoading(false);
