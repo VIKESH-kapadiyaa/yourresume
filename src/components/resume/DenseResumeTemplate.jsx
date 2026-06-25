@@ -8,6 +8,10 @@ import React from 'react';
 const DenseResumeTemplate = ({ data, visual = {} }) => {
   const { personalInfo, summary, education, experience, projects, skills, achievements } = data;
   const accentColor = visual.accentColor || '#1a56db';
+  const fontFamily = visual.fontFamily || 'Inter';
+  const fontSize = visual.fontSize || 'base';
+  const baseFontSize = fontSize === 'compact' ? '9.5px' : fontSize === 'comfortable' ? '11.5px' : '10.5px';
+  const nameFontSize = fontSize === 'compact' ? '18px' : fontSize === 'comfortable' ? '22px' : '20px';
 
   // Contact items
   const contactItems = [
@@ -22,8 +26,8 @@ const DenseResumeTemplate = ({ data, visual = {} }) => {
     <div
       className="bg-white text-black"
       style={{
-        fontFamily: "'Inter', 'Segoe UI', Arial, sans-serif",
-        fontSize: '10.5px',
+        fontFamily: `'${fontFamily}', 'Segoe UI', Arial, sans-serif`,
+        fontSize: baseFontSize,
         lineHeight: '1.35',
         padding: '28px 32px',
         maxWidth: '100%',
@@ -32,7 +36,7 @@ const DenseResumeTemplate = ({ data, visual = {} }) => {
       {/* ─── NAME ─── */}
       <div style={{ textAlign: 'center', marginBottom: '2px' }}>
         <h1 style={{
-          fontSize: '20px',
+          fontSize: nameFontSize,
           fontWeight: 900,
           letterSpacing: '-0.02em',
           margin: 0,

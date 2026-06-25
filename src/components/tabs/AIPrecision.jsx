@@ -1,222 +1,409 @@
-import React, { useState } from 'react';
-import { Sparkles, Wand2, ArrowRight, Copy, RotateCcw } from 'lucide-react';
+import React, { useState, useRef, useMemo, useCallback } from 'react';
+import { Sparkles, Copy, Terminal, Maximize2 } from 'lucide-react';
 import { callAI } from '../../utils/aiClient';
+import { parseLaTeX } from '../../utils/latexParser';
 import useResumeStore from '../../store/useResumeStore';
-import FormatCloneEngine from './FormatCloneEngine';
+import LaTeXEditorModal from './LaTeXEditorModal';
+
+/* ── LaTeX Syntax Highlighting ── */
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function highlightLaTeX(code) {
+  if (!code) return '';
+  const lines = code.split('\n');
+  return lines.map(line => {
+    let html = escapeHtml(line);
+    // Comments
+    html = html.replace(/((?:^|[^\\]))(%.*$)/gm, '$1<span class="ltx-comment">$2</span>');
+    // Commands
+    html = html.replace(/(\\[a-zA-Z@]+)/g, '<span class="ltx-command">$1</span>');
+    // Braces
+    html = html.replace(/(\{)([^}]*)(\})/g, (m, open, content, close) =>
+      `<span class="ltx-brace">${open}</span><span class="ltx-arg">${content}</span><span class="ltx-brace">${close}</span>`
+    );
+    // Math
+    html = html.replace(/(\$[^$]+\$)/g, '<span class="ltx-math">$1</span>');
+    // Specials
+    html = html.replace(/(&amp;|~|\^|_)/g, '<span class="ltx-special">$1</span>');
+    return html;
+  }).join('\n');
+}
+
+const convertToLaTeX = (resumeData) => {
+  const { personalInfo, summary, experience, education, projects, skills, achievements } = resumeData;
+
+  const skillsText = Array.isArray(skills)
+    ? skills.join(', ')
+    : Object.entries(skills || {}).map(([k, v]) => `\\textbf{${k}}: ${v}`).join('\n');
+
+  let code = `% ---------- PREAMBLE ----------
+\\documentclass[letterpaper,11pt]{article}
+\\usepackage{latexsym}
+\\usepackage[empty]{fullpage}
+\\usepackage{titlesec}
+\\usepackage{marvosym}
+\\usepackage[usenames,dvipsnames]{color}
+\\usepackage{verbatim}
+\\usepackage{enumitem}
+\\usepackage[hidelinks]{hyperref}
+\\usepackage{fancyhdr}
+\\usepackage[english]{babel}
+\\usepackage{tabularx}
+
+\\begin{document}
+
+% ---------- PERSONAL INFO ----------
+\\name{${personalInfo.fullName || 'Your Name'}}
+\\role{${personalInfo.role || 'Professional Role'}}
+\\email{${personalInfo.email || ''}}
+\\phone{${personalInfo.phone || ''}}
+\\location{${personalInfo.location || ''}}
+\\linkedin{${personalInfo.linkedin || ''}}
+\\github{${personalInfo.github || ''}}
+\\website{${personalInfo.website || ''}}
+
+% ---------- SUMMARY ----------
+\\section{Summary}
+${summary || 'Enter your executive summary here...'}
+
+% ---------- EXPERIENCE ----------
+\\section{Experience}
+`;
+
+  if (experience && experience.length > 0) {
+    experience.forEach((exp) => {
+      code += `\\resumeSubheading{${exp.company || ''}}{${exp.location || ''}}{${exp.role || ''}}{${exp.dates || ''}}
+\\resumeItemListStart
+`;
+      if (exp.bullets && exp.bullets.length > 0) {
+        exp.bullets.forEach((b) => {
+          if (b) code += `  \\item ${b}\n`;
+        });
+      }
+      code += `\\resumeItemListEnd\n\n`;
+    });
+  } else {
+    code += `% Add experience subheadings here\n\n`;
+  }
+
+  code += `% ---------- PROJECTS ----------
+\\section{Projects}
+`;
+  if (projects && projects.length > 0) {
+    projects.forEach((proj) => {
+      code += `\\resumeProjectHeading{${proj.name || ''}}{${proj.technologies || ''}}
+\\resumeItemListStart
+`;
+      if (proj.bullets && proj.bullets.length > 0) {
+        proj.bullets.forEach((b) => {
+          if (b) code += `  \\item ${b}\n`;
+        });
+      }
+      code += `\\resumeItemListEnd\n\n`;
+    });
+  } else {
+    code += `% Add project headings here\n\n`;
+  }
+
+  code += `% ---------- EDUCATION ----------
+\\section{Education}
+`;
+  if (education && education.length > 0) {
+    education.forEach((edu) => {
+      code += `\\resumeSubheading{${edu.school || ''}}{Noida, UP}{${edu.degree || ''}}{${edu.year || edu.dates || ''}}\n`;
+    });
+  } else {
+    code += `% Add education entries here\n\n`;
+  }
+
+  code += `
+% ---------- SKILLS ----------
+\\section{Skills}
+${skillsText}
+
+% ---------- ACHIEVEMENTS ----------
+\\section{Achievements}
+\\resumeItemListStart
+`;
+  if (achievements && achievements.length > 0) {
+    achievements.forEach((ach) => {
+      if (ach) code += `  \\item ${ach}\n`;
+    });
+  } else {
+    code += `  \\item Add accomplishments here\n`;
+  }
+  code += `\\resumeItemListEnd
+
+\\end{document}`;
+
+  return code;
+};
 
 const AIPrecision = () => {
-  const [jdText, setJdText] = useState('');
-  const [enhanceInput, setEnhanceInput] = useState('');
-  const [enhanceOutput, setEnhanceOutput] = useState('');
-  const [enhanceLoading, setEnhanceLoading] = useState(false);
-  const [jdLoading, setJdLoading] = useState(false);
-  const [jdOutput, setJdOutput] = useState('');
   const [error, setError] = useState('');
-  const [activeMode, setActiveMode] = useState('enhance'); // 'enhance' | 'jd'
+  const [subTab, setSubTab] = useState('input');
+  const [messyInput, setMessyInput] = useState('');
+  const [latexCode, setLatexCode] = useState('');
+  const [latexLoading, setLatexLoading] = useState(false);
+  const [showModal, setShowModal] = useState(false);
 
+  const setResumeData = useResumeStore(s => s.setResumeData);
   const resumeData = useResumeStore(s => s.resumeData);
 
-  // Build full resume text for context — handles both array and object skills
-  const skillsText = Array.isArray(resumeData.skills)
-    ? resumeData.skills.join(', ')
-    : Object.entries(resumeData.skills || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
+  const lineNumbersRef = useRef(null);
+  const textareaRef = useRef(null);
+  const highlightRef = useRef(null);
 
-  const fullResumeText = [
-    resumeData.personalInfo.fullName,
-    resumeData.personalInfo.role,
-    resumeData.summary,
-    ...(resumeData.experience || []).flatMap(e => [e.company, e.role, ...(e.bullets || [])]),
-    ...(resumeData.education || []).map(e => `${e.school} ${e.degree}`),
-    ...(resumeData.projects || []).flatMap(p => [p.name, p.technologies || '', ...(p.bullets || [])]),
-    skillsText,
-    ...(resumeData.achievements || []),
-  ].filter(Boolean).join('\n');
+  // Sync scroll position
+  const handleScroll = useCallback(() => {
+    if (textareaRef.current) {
+      const scrollTop = textareaRef.current.scrollTop;
+      if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = scrollTop;
+      if (highlightRef.current) highlightRef.current.scrollTop = scrollTop;
+    }
+  }, []);
 
-  async function handleEnhance() {
-    if (!enhanceInput.trim()) return;
-    setEnhanceLoading(true);
-    setEnhanceOutput('');
+  async function handleGenerateLaTeX() {
+    if (!messyInput.trim()) return;
+    setLatexLoading(true);
     setError('');
 
+    const systemPrompt = `You are a professional LaTeX typesetter and resume architect.
+Your task is to convert the user's messy text input into a beautifully structured, clean LaTeX resume document.
+Use standard LaTeX resume commands:
+- \\\\name{FullName}
+- \\\\role{Professional Title}
+- \\\\email{Email}
+- \\\\phone{Phone}
+- \\\\location{Location}
+- \\\\linkedin{Link}
+- \\\\github{Link}
+- \\\\website{Link}
+- \\\\section{SectionName}
+- \\\\resumeSubheading{Company/School}{Location}{Role/Degree}{Dates}
+- \\\\resumeProjectHeading{Project Name}{Technologies}
+- \\\\resumeItemListStart and \\\\resumeItemListEnd with \\\\item for bullet points.
+
+CRITICAL RULES:
+1. Return ONLY the valid LaTeX document. Do NOT return any conversational filler, markdown formatting, or triple backticks (\`\`\`).
+2. Make sure all special characters like %, &, _, $, # are correctly escaped using a backslash (\\\\%, \\\\&, \\\\_, \\\\$, \\\\#) when they represent text, EXCEPT when they are LaTeX commands.`;
+
     try {
-      const result = await callAI(
-        `Here is a resume bullet point or section that needs improvement:\n\n"${enhanceInput}"\n\nProvide 3 alternative versions, each more impactful than the last. Use the STAR format, include quantified results where possible, and use powerful action verbs. Format each version on a new line, numbered 1-3.`,
-        'You are an elite executive resume writer who transforms weak bullet points into powerful, quantified achievement statements. Output only the 3 alternatives, numbered.'
-      );
-      setEnhanceOutput(result);
+      const prompt = `Convert the following messy English text into a professional LaTeX resume:\n\n"${messyInput}"`;
+      const result = await callAI(prompt, systemPrompt);
+
+      const cleanResult = result
+        .replace(/^```latex\n/i, '')
+        .replace(/^```\n/i, '')
+        .replace(/```$/g, '')
+        .trim();
+
+      setLatexCode(cleanResult);
+      setSubTab('editor');
     } catch (err) {
       setError(err.message);
     } finally {
-      setEnhanceLoading(false);
+      setLatexLoading(false);
     }
   }
 
-  async function handleJDTransform() {
-    if (!jdText.trim()) return;
-    setJdLoading(true);
-    setJdOutput('');
-    setError('');
-
+  function handleCompileApply() {
     try {
-      const result = await callAI(
-        `Here is my current resume:\n---\n${fullResumeText}\n---\n\nHere is the job description I am targeting:\n---\n${jdText}\n---\n\nRewrite my resume content to better align with this job description. Preserve my real experience but reframe bullet points to emphasize skills and keywords from the JD. Maintain a professional, achievement-oriented tone. Output the full rewritten resume.`,
-        'You are a resume tailoring expert. You specialize in reframing real experience to match specific job descriptions without fabricating information. Focus on keyword alignment and semantic matching.'
-      );
-      setJdOutput(result);
+      setError('');
+      const parsedData = parseLaTeX(latexCode);
+      setResumeData(parsedData);
+      alert('LaTeX compiled successfully and applied to Live Preview!');
     } catch (err) {
-      setError(err.message);
-    } finally {
-      setJdLoading(false);
+      setError(`Compilation Error: ${err.message}`);
     }
   }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const start = e.target.selectionStart;
+      const end = e.target.selectionEnd;
+      const newValue = latexCode.substring(0, start) + '  ' + latexCode.substring(end);
+      setLatexCode(newValue);
+      setTimeout(() => {
+        if (textareaRef.current) {
+          textareaRef.current.selectionStart = textareaRef.current.selectionEnd = start + 2;
+        }
+      }, 0);
+    }
+  };
 
   function copyToClipboard(text) {
     navigator.clipboard.writeText(text);
   }
 
+  const highlightedHTML = useMemo(() => highlightLaTeX(latexCode), [latexCode]);
+
+  const lineCount = useMemo(() => (latexCode || '').split('\n').length, [latexCode]);
+
   return (
     <div className="space-y-10 animate-in fade-in duration-500">
       {/* Page Header */}
       <div>
-        <h2 className="text-3xl font-black tracking-tight text-zinc-900 mb-2">AI Precision Suite</h2>
-        <p className="text-zinc-400 text-sm">AI-powered tools to enhance, rewrite, and transform your resume with surgical precision.</p>
+        <h2 className="text-3xl font-black tracking-tight text-zinc-900 mb-2">AI LaTeX Suite</h2>
+        <p className="text-zinc-400 text-sm">Convert rough notes into beautiful LaTeX resume documents, and edit code manually with real-time compilation.</p>
       </div>
 
-      {/* Mode Toggle */}
-      <div className="flex gap-2 p-1 bg-zinc-100 rounded-xl w-fit">
-        <button
-          onClick={() => setActiveMode('enhance')}
-          className={`px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
-            activeMode === 'enhance'
-              ? 'bg-zinc-900 text-white shadow-lg'
-              : 'text-zinc-500 hover:text-zinc-900'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <Wand2 className="w-3.5 h-3.5" /> Enhance & Rewrite
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveMode('jd')}
-          className={`px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-widest transition-all ${
-            activeMode === 'jd'
-              ? 'bg-zinc-900 text-white shadow-lg'
-              : 'text-zinc-500 hover:text-zinc-900'
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5" /> JD Tailoring
-          </span>
-        </button>
-      </div>
-
-      {/* Enhance/Rewrite Mode */}
-      {activeMode === 'enhance' && (
-        <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center">
-              <Wand2 className="w-5 h-5 text-indigo-600" />
+      {/* AI LaTeX Editor workspace */}
+      <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center">
+              <Terminal className="w-5 h-5 text-violet-600" />
             </div>
             <div>
-              <h3 className="font-black text-lg tracking-tight">AI Enhance & Rewrite</h3>
-              <p className="text-[11px] text-zinc-400">Paste any bullet point or section — get 3 powerful alternatives</p>
+              <h3 className="font-black text-lg tracking-tight">AI LaTeX Editor</h3>
+              <p className="text-[11px] text-zinc-400">Generate LaTeX code using AI or edit it manually with real-time compilation</p>
             </div>
           </div>
-
-          <div className="mt-6">
-            <textarea
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 hover:border-zinc-300 h-32 resize-none leading-relaxed"
-              placeholder="Paste a bullet point, summary, or any resume text to enhance..."
-              value={enhanceInput}
-              onChange={e => setEnhanceInput(e.target.value)}
-            />
+          <div className="flex items-center gap-2">
+            {/* Open Fullscreen Editor */}
+            <button
+              onClick={() => {
+                if (!latexCode.trim()) {
+                  setLatexCode(convertToLaTeX(resumeData));
+                }
+                setShowModal(true);
+              }}
+              className="flex items-center gap-2 text-xs font-bold text-violet-600 hover:text-violet-800 bg-violet-50 border border-violet-200 px-3 py-1.5 rounded-lg transition-all hover:bg-violet-100"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              Fullscreen Editor
+            </button>
+            {/* Load current resume button */}
+            <button
+              onClick={() => {
+                setLatexCode(convertToLaTeX(resumeData));
+                setSubTab('editor');
+              }}
+              className="text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-lg transition-all"
+            >
+              Load Current Resume
+            </button>
           </div>
-
-          <button
-            onClick={handleEnhance}
-            disabled={enhanceLoading || !enhanceInput.trim()}
-            className="mt-4 w-full py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          >
-            {enhanceLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Enhancing...
-              </>
-            ) : (
-              <>
-                <Wand2 className="w-4 h-4" />
-                Generate Enhanced Versions
-              </>
-            )}
-          </button>
-
-          {enhanceOutput && (
-            <div className="mt-6 bg-indigo-50/50 border border-indigo-100 rounded-xl p-5 relative">
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-[10px] font-black text-indigo-500 tracking-[0.2em] uppercase">Enhanced Versions</span>
-                <button onClick={() => copyToClipboard(enhanceOutput)} className="flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-white border border-zinc-200 px-3 py-1.5 rounded-lg transition-all">
-                  <Copy className="w-3 h-3" /> Copy All
-                </button>
-              </div>
-              <pre className="text-sm text-zinc-700 whitespace-pre-wrap leading-relaxed">{enhanceOutput}</pre>
-            </div>
-          )}
         </div>
-      )}
 
-      {/* JD Tailoring Mode */}
-      {activeMode === 'jd' && (
-        <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-emerald-600" />
-            </div>
-            <div>
-              <h3 className="font-black text-lg tracking-tight">Semantic JD Transformation</h3>
-              <p className="text-[11px] text-zinc-400">Paste the job description — AI re-architects your resume to match</p>
-            </div>
-          </div>
-
-          <div className="mt-6">
-            <textarea
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-50 hover:border-zinc-300 h-48 resize-none leading-relaxed"
-              placeholder="Paste the full Job Description here..."
-              value={jdText}
-              onChange={e => setJdText(e.target.value)}
-            />
-          </div>
-
+        {/* Sub-Tabs: Messy Input vs Raw LaTeX */}
+        <div className="flex gap-2 mb-6 border-b border-zinc-100 pb-3">
           <button
-            onClick={handleJDTransform}
-            disabled={jdLoading || !jdText.trim()}
-            className="mt-4 w-full py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            onClick={() => setSubTab('input')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              subTab === 'input' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
+            }`}
           >
-            {jdLoading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Transforming Resume...
-              </>
-            ) : (
-              <>
+            AI Prompt / Messy Input
+          </button>
+          <button
+            onClick={() => setSubTab('editor')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              subTab === 'editor' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
+            }`}
+          >
+            LaTeX Code Editor {latexCode ? '✓' : ''}
+          </button>
+        </div>
+
+        {subTab === 'input' && (
+          <div className="space-y-4">
+            <textarea
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-50 hover:border-zinc-300 h-48 resize-none leading-relaxed"
+              placeholder="Paste your raw, messy resume details here (e.g. 'I worked at Stellar Cloud as a Lead architect... I reduced cloud bills by 1.2M... I did B.tech at Stanford'). AI will generate flawless LaTeX..."
+              value={messyInput}
+              onChange={e => setMessyInput(e.target.value)}
+            />
+            <button
+              onClick={handleGenerateLaTeX}
+              disabled={latexLoading || !messyInput.trim()}
+              className="w-full py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {latexLoading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Generating LaTeX...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  Generate LaTeX Code
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {subTab === 'editor' && (
+          <div className="space-y-4">
+            {/* Syntax-Highlighted Code Editor */}
+            <div className="flex bg-[#09090b] rounded-xl border border-zinc-800 font-mono text-[13px] relative shadow-inner overflow-hidden h-[550px]">
+              {/* Line Numbers */}
+              <div
+                ref={lineNumbersRef}
+                className="text-zinc-600 text-right select-none font-mono text-[13px] leading-[22px] border-r border-zinc-800 overflow-hidden shrink-0 py-4"
+                style={{ width: '48px', paddingRight: '8px' }}
+              >
+                {Array.from({ length: lineCount }, (_, i) => (
+                  <div key={i} className="h-[22px]">{i + 1}</div>
+                ))}
+              </div>
+
+              {/* Editor Area */}
+              <div className="flex-1 relative overflow-hidden">
+                {/* Syntax highlight underlay */}
+                <pre
+                  ref={highlightRef}
+                  className="absolute inset-0 font-mono text-[13px] leading-[22px] p-4 m-0 overflow-auto whitespace-pre pointer-events-none"
+                  style={{ color: '#e4e4e7', tabSize: 2 }}
+                  aria-hidden="true"
+                  dangerouslySetInnerHTML={{ __html: highlightedHTML + '\n' }}
+                />
+
+                {/* Transparent textarea on top */}
+                <textarea
+                  ref={textareaRef}
+                  className="absolute inset-0 font-mono text-[13px] leading-[22px] p-4 m-0 w-full h-full bg-transparent text-transparent caret-violet-400 outline-none resize-none overflow-auto whitespace-pre"
+                  style={{ tabSize: 2, caretColor: '#a78bfa' }}
+                  value={latexCode}
+                  onChange={(e) => setLatexCode(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  onScroll={handleScroll}
+                  placeholder="% Type or paste LaTeX code here... \begin{document} ..."
+                  spellCheck="false"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={handleCompileApply}
+                disabled={!latexCode.trim()}
+                className="flex-1 py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2"
+              >
                 <Sparkles className="w-4 h-4" />
-                Apply Semantic Transformation
-              </>
-            )}
-          </button>
-
-          {jdOutput && (
-            <div className="mt-6 bg-emerald-50/50 border border-emerald-100 rounded-xl p-5">
-              <div className="flex justify-between items-center mb-3">
-                <span className="text-[10px] font-black text-emerald-500 tracking-[0.2em] uppercase">Tailored Resume</span>
-                <button onClick={() => copyToClipboard(jdOutput)} className="flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-white border border-zinc-200 px-3 py-1.5 rounded-lg transition-all">
-                  <Copy className="w-3 h-3" /> Copy
-                </button>
-              </div>
-              <pre className="text-sm text-zinc-700 whitespace-pre-wrap leading-relaxed max-h-96 overflow-y-auto">{jdOutput}</pre>
+                Compile & Apply
+              </button>
+              <button
+                onClick={() => copyToClipboard(latexCode)}
+                disabled={!latexCode}
+                className="px-5 py-3.5 bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-zinc-50 transition-all flex items-center gap-2"
+              >
+                <Copy className="w-4 h-4" />
+                Copy
+              </button>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       {/* Error display */}
       {error && (
@@ -225,18 +412,23 @@ const AIPrecision = () => {
         </div>
       )}
 
-      {/* Divider */}
-      <div className="relative py-4">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-zinc-200" />
-        </div>
-        <div className="relative flex justify-center">
-          <span className="bg-[#f8f9fa] px-4 text-[10px] font-bold text-zinc-300 uppercase tracking-widest">Format Cloning</span>
-        </div>
-      </div>
+      {/* Fullscreen LaTeX Editor Modal */}
+      <LaTeXEditorModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        latexCode={latexCode}
+        setLatexCode={setLatexCode}
+      />
 
-      {/* Format Clone Engine */}
-      <FormatCloneEngine />
+      {/* Syntax highlighting styles */}
+      <style>{`
+        .ltx-command { color: #c084fc; font-weight: 600; }
+        .ltx-comment { color: #6b7280; font-style: italic; }
+        .ltx-brace { color: #fbbf24; }
+        .ltx-arg { color: #34d399; }
+        .ltx-math { color: #f97316; }
+        .ltx-special { color: #f472b6; font-weight: 700; }
+      `}</style>
     </div>
   );
 };

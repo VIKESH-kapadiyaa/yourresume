@@ -81,6 +81,11 @@ const useResumeStore = create((set, get) => ({
   // Active template
   activeTemplate: 'dense',
 
+  // ATS diagnostics results (shown in right panel)
+  atsResults: null,
+  setAtsResults: (results) => set({ atsResults: results }),
+  clearAtsResults: () => set({ atsResults: null }),
+
   // --- Resume Data Actions ---
   setResumeData: (data) => set({ resumeData: data }),
 

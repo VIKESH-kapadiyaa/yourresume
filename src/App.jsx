@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Download,
   FileText,
@@ -30,7 +30,6 @@ import VersionHistory from './components/tabs/VersionHistory';
 import SmartImport from './components/tabs/SmartImport';
 
 import useResumeStore from './store/useResumeStore';
-import { downloadDOCX } from './utils/exportDocx';
 
 export default function App() {
   const [view, setView] = useState('landing');
@@ -41,6 +40,65 @@ export default function App() {
   const activeTemplate = useResumeStore(s => s.activeTemplate);
   const visual = useResumeStore(s => s.visual);
   const saveVersion = useResumeStore(s => s.saveVersion);
+  const atsResults = useResumeStore(s => s.atsResults);
+
+  // Panel Resizing State
+  const [sidebarWidth, setSidebarWidth] = useState(288); // 288px = w-72
+  const [previewWidth, setPreviewWidth] = useState(0);
+
+  const sidebarRef = useRef(null);
+  const previewRef = useRef(null);
+
+  useEffect(() => {
+    // Set initial right panel width to 45% of viewport
+    setPreviewWidth(window.innerWidth * 0.45);
+  }, []);
+
+  const startSidebarResizer = useCallback((e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = sidebarRef.current ? sidebarRef.current.offsetWidth : 288;
+    let finalWidth = startWidth;
+
+    const onMouseMove = (moveEvent) => {
+      finalWidth = startWidth + (moveEvent.clientX - startX);
+      if (finalWidth > 150 && finalWidth < 600) {
+        if (sidebarRef.current) sidebarRef.current.style.width = `${finalWidth}px`;
+      }
+    };
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = 'default';
+      setSidebarWidth(finalWidth);
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.body.style.cursor = 'col-resize';
+  }, []);
+
+  const startPreviewResizer = useCallback((e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = previewRef.current ? previewRef.current.offsetWidth : (window.innerWidth * 0.45);
+    let finalWidth = startWidth;
+
+    const onMouseMove = (moveEvent) => {
+      finalWidth = startWidth - (moveEvent.clientX - startX);
+      if (finalWidth > 300 && finalWidth < window.innerWidth - 300) {
+        if (previewRef.current) previewRef.current.style.width = `${finalWidth}px`;
+      }
+    };
+    const onMouseUp = () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.cursor = 'default';
+      setPreviewWidth(finalWidth);
+    };
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.body.style.cursor = 'col-resize';
+  }, []);
 
   // Compilation simulation
   useEffect(() => {
@@ -62,7 +120,7 @@ export default function App() {
   const tabs = [
     { id: 'import', icon: Upload, label: 'Smart Import' },
     { id: 'content', icon: FileText, label: 'Master Content' },
-    { id: 'ai', icon: Sparkles, label: 'AI Precision' },
+    { id: 'ai', icon: Sparkles, label: 'AI LaTeX' },
     { id: 'templates', icon: Layout, label: 'Visual Engine' },
     { id: 'ats', icon: Target, label: 'ATS Diagnostics' },
     { id: 'history', icon: History, label: 'Version History' },
@@ -72,7 +130,17 @@ export default function App() {
     <div className="flex h-screen bg-[#f8f9fa] text-zinc-900 font-sans selection:bg-zinc-900 selection:text-white overflow-hidden">
 
       {/* ── Sidebar ── */}
-      <aside className="w-72 bg-white border-r border-zinc-200 h-screen flex flex-col p-6 z-20 shrink-0">
+      <aside 
+        ref={sidebarRef}
+        className="bg-white border-r border-zinc-200 h-screen flex flex-col p-6 z-20 shrink-0 relative"
+        style={{ width: sidebarWidth }}
+      >
+        {/* Resizer Handle */}
+        <div 
+          className="absolute right-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-zinc-300 z-50 transition-colors"
+          onMouseDown={startSidebarResizer}
+        />
+
         <div className="flex items-center gap-3 mb-10 px-2 cursor-pointer" onClick={() => setView('landing')}>
           <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center shadow-xl rotate-3">
             <Zap className="text-white w-6 h-6" />
@@ -117,13 +185,8 @@ export default function App() {
       </aside>
 
       {/* ── Main Content ── */}
-      <main className="flex-1 overflow-y-auto scroll-smooth">
-        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-zinc-100 px-10 flex items-center justify-between sticky top-0 z-10">
-          <div className="flex items-center gap-4">
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Draft: v2.4.0-Architect</span>
-          </div>
-
+      <main className="flex-1 overflow-y-auto scroll-smooth relative">
+        <header className="h-20 bg-white/80 backdrop-blur-md border-b border-zinc-100 px-10 flex items-center justify-end sticky top-0 z-10">
           <div className="flex items-center gap-3">
             <PremiumButton
               variant="secondary"
@@ -135,8 +198,13 @@ export default function App() {
             >
               Save Version
             </PremiumButton>
-            <PremiumButton variant="primary" icon={Download} onClick={handleExportDOCX}>
-              Export DOCX
+            <PremiumButton 
+              variant="primary" 
+              icon={Download} 
+              onClick={() => window.print()}
+              disabled={isCompiling}
+            >
+              Export PDF
             </PremiumButton>
           </div>
         </header>
@@ -165,7 +233,17 @@ export default function App() {
       </main>
 
       {/* ── Live Preview ── */}
-      <aside className="hidden xl:flex w-[45%] bg-[#ebecec] flex-col p-10 relative overflow-hidden shrink-0">
+      <aside 
+        ref={previewRef}
+        className="hidden xl:flex bg-[#ebecec] flex-col p-10 relative overflow-hidden shrink-0"
+        style={{ width: previewWidth ? previewWidth : '45%' }}
+      >
+        {/* Resizer Handle */}
+        <div 
+          className="absolute left-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-zinc-300 z-50 transition-colors"
+          onMouseDown={startPreviewResizer}
+        />
+
         <div className="flex justify-between items-center mb-6 px-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
@@ -184,11 +262,18 @@ export default function App() {
         </div>
 
         <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-12">
+          {/* Live Resume Preview (Strict A4 Aspect Ratio) */}
           <div
+            id="resume-print-area"
             className={`mx-auto bg-white shadow-2xl transition-all duration-700 origin-top ${
               isCompiling ? 'opacity-40 blur-sm scale-[0.98]' : 'opacity-100 blur-0 scale-100'
             }`}
-            style={{ width: '100%', minHeight: '1100px', transformStyle: 'preserve-3d' }}
+            style={{ 
+              width: '100%', 
+              aspectRatio: '210 / 297',
+              transformStyle: 'preserve-3d', 
+              overflow: 'hidden' 
+            }}
           >
             <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
           </div>
@@ -197,7 +282,11 @@ export default function App() {
         {/* Floating Tooltip */}
         <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-zinc-900/90 backdrop-blur-md px-6 py-3 rounded-2xl shadow-2xl text-white border border-white/10">
           <MousePointer2 className="w-4 h-4 text-amber-400" />
-          <span className="text-xs font-bold tracking-tight">Live Preview — {activeTemplate === 'dense' ? 'Dense Academic' : activeTemplate}</span>
+          <span className="text-xs font-bold tracking-tight">
+            {activeTab === 'ats' && atsResults
+              ? `ATS Results — ${atsResults.aiAnalysis?.overallScore || 0}% Score`
+              : `Live Preview — ${activeTemplate === 'dense' ? 'Dense Academic' : activeTemplate}`}
+          </span>
         </div>
       </aside>
 
@@ -224,6 +313,52 @@ export default function App() {
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
         @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
         .animate-in { animation: fade-in 0.5s ease-out; }
+        
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
+        @media print {
+          body {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            background: white !important;
+          }
+          /* Hide everything except the Live Preview aside */
+          aside.z-20, main, header, button, .absolute.bottom-12 {
+            display: none !important;
+          }
+          /* Strip all CSS layout constraints from the HTML/Body/Root hierarchy */
+          html, body, #root, .h-screen, .overflow-hidden {
+            height: auto !important;
+            width: auto !important;
+            overflow: visible !important;
+            position: static !important;
+            display: block !important;
+          }
+          /* Allow the right aside to take full page */
+          aside.xl\\:flex {
+            display: block !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            background: white !important;
+            position: static !important;
+          }
+          /* Ensure the print area is perfectly sized to A4 and at the top */
+          #resume-print-area {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 210mm !important;
+            height: 297mm !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            transform: none !important;
+            overflow: hidden !important;
+          }
+        }
       `}</style>
     </div>
   );
