@@ -4,10 +4,41 @@
   :root {
     --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
+    --mobile-nav-height: 64px;
+  }
+
+  html {
+    font-size: 14.5px;
   }
 
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
   }
+
+  /* Prevent iOS zoom on input focus */
+  @media (max-width: 768px) {
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Mobile bottom nav safe area */
+  .pb-mobile-nav {
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Smooth scroll behavior */
+  .scroll-smooth {
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Hide scrollbar utility */
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
 }

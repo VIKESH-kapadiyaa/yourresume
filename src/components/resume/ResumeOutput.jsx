@@ -16,38 +16,38 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
 
   const styles = {
     apex: {
-      wrapper: `p-16 text-[#1a1a1a]`,
-      header: "text-center mb-10",
-      name: "text-4xl font-black tracking-tighter uppercase mb-2",
-      section: "mb-4 text-xs font-bold uppercase tracking-[0.2em] pt-4 pb-1",
+      wrapper: `p-[64px] text-[#1a1a1a]`,
+      header: "text-center mb-[40px]",
+      name: "text-[36px] leading-[40px] font-black tracking-tighter uppercase mb-[8px]",
+      section: "mb-[16px] text-[12px] leading-[16px] font-bold uppercase tracking-[0.2em] pt-[16px] pb-[4px]",
       sectionBorder: `border-b-2`,
-      bullet: "text-[13px] leading-relaxed mb-1"
+      bullet: "text-[13px] leading-[1.6] mb-[4px]"
     },
     executive: {
-      wrapper: `p-16 text-[#1c1917]`,
-      header: "pl-8 mb-10",
+      wrapper: `p-[64px] text-[#1c1917]`,
+      header: "pl-[32px] mb-[40px]",
       headerBorder: `border-l-8`,
-      name: "text-4xl font-bold tracking-tight mb-1",
-      section: "mb-4 font-bold italic text-lg pt-6 pb-1",
+      name: "text-[36px] leading-[40px] font-bold tracking-tight mb-[4px]",
+      section: "mb-[16px] font-bold italic text-[18px] leading-[28px] pt-[24px] pb-[4px]",
       sectionBorder: `border-b`,
-      bullet: "text-[14px] leading-relaxed mb-1 list-none italic"
+      bullet: "text-[14px] leading-[1.6] mb-[4px] list-none italic"
     },
     academic: {
-      wrapper: `p-16 text-black leading-tight`,
-      header: "text-center pb-6 mb-8",
+      wrapper: `p-[64px] text-black leading-tight`,
+      header: "text-center pb-[24px] mb-[32px]",
       headerBorder: `border-double border-b-4 border-black`,
-      name: "text-3xl font-medium tracking-wide mb-1",
-      section: "text-center text-sm font-bold uppercase py-1 my-6 tracking-widest",
+      name: "text-[30px] leading-[36px] font-medium tracking-wide mb-[4px]",
+      section: "text-center text-[14px] leading-[20px] font-bold uppercase py-[4px] my-[24px] tracking-widest",
       sectionBorder: `border-y border-black`,
-      bullet: "text-[12px] leading-snug mb-2"
+      bullet: "text-[12px] leading-snug mb-[8px]"
     },
     classic: {
-      wrapper: `p-16 text-[#1a1a1a]`,
-      header: "mb-10",
-      name: "text-3xl font-bold tracking-tight mb-2",
-      section: "mb-4 text-sm font-bold uppercase tracking-widest pt-4 pb-1",
+      wrapper: `p-[64px] text-[#1a1a1a]`,
+      header: "mb-[40px]",
+      name: "text-[30px] leading-[36px] font-bold tracking-tight mb-[8px]",
+      section: "mb-[16px] text-[14px] leading-[20px] font-bold uppercase tracking-widest pt-[16px] pb-[4px]",
       sectionBorder: `border-b`,
-      bullet: "text-[13px] leading-relaxed mb-1"
+      bullet: "text-[13px] leading-[1.6] mb-[4px]"
     }
   };
 
@@ -86,7 +86,7 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
           {personalInfo.fullName}
         </h1>
         <p className="text-[12px] font-bold text-zinc-500 uppercase tracking-widest">{personalInfo.role}</p>
-        <div className="flex justify-center gap-4 text-[10px] mt-4 font-medium text-zinc-400 flex-wrap">
+        <div className="flex justify-center gap-[16px] text-[10px] mt-[16px] font-medium text-zinc-400 flex-wrap">
           {personalInfo.location && <span>{personalInfo.location}</span>}
           {personalInfo.email && <><span>•</span><span>{personalInfo.email}</span></>}
           {personalInfo.phone && <><span>•</span><span>{personalInfo.phone}</span></>}
@@ -100,7 +100,7 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
       {summary && (
         <section>
           {renderSectionHeader('Executive Profile')}
-          <p className="text-[13px] text-justify leading-relaxed mb-6">{summary}</p>
+          <p className="text-[13px] text-justify leading-[1.6] mb-[24px]">{summary}</p>
         </section>
       )}
 
@@ -109,16 +109,16 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
         <section>
           {renderSectionHeader('Professional Experience')}
           {experience.map(exp => (
-            <div key={exp.id} className="mb-6">
-              <div className="flex justify-between items-baseline mb-2">
-                <span className="font-black text-sm uppercase">{exp.company}</span>
+            <div key={exp.id} className="mb-[24px]">
+              <div className="flex justify-between items-baseline mb-[8px]">
+                <span className="font-black text-[14px] leading-[20px] uppercase">{exp.company}</span>
                 <span className="text-[11px] font-bold italic text-zinc-400">{exp.dates}</span>
               </div>
               {exp.role && (
-                <div className="text-[12px] font-bold text-zinc-600 mb-2 italic">{exp.role}</div>
+                <div className="text-[12px] font-bold text-zinc-600 mb-[8px] italic">{exp.role}</div>
               )}
               {exp.bullets && exp.bullets.length > 0 && (
-                <ul className="space-y-2">
+                <ul className="space-y-[8px]">
                   {exp.bullets.map((b, i) => (
                     b && <li key={i} className={s.bullet}>• {b}</li>
                   ))}
@@ -134,18 +134,18 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
         <section>
           {renderSectionHeader('Projects')}
           {projects.map(proj => (
-            <div key={proj.id} className="mb-6">
-              <div className="flex justify-between items-baseline mb-2">
-                <span className="font-black text-sm">{proj.name}</span>
+            <div key={proj.id} className="mb-[24px]">
+              <div className="flex justify-between items-baseline mb-[8px]">
+                <span className="font-black text-[14px] leading-[20px]">{proj.name}</span>
                 {proj.technologies && (
                   <span className="text-[10px] font-bold text-zinc-400 italic truncate max-w-[200px]">{proj.technologies}</span>
                 )}
               </div>
               {proj.link && (
-                <div className="text-[10px] mb-1" style={{ color: accentColor }}>{proj.link}</div>
+                <div className="text-[10px] mb-[4px]" style={{ color: accentColor }}>{proj.link}</div>
               )}
               {proj.bullets && proj.bullets.length > 0 && (
-                <ul className="space-y-2">
+                <ul className="space-y-[8px]">
                   {proj.bullets.map((b, i) => (
                     b && <li key={i} className={s.bullet}>• {b}</li>
                   ))}
@@ -161,17 +161,17 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
         <section>
           {renderSectionHeader('Education')}
           {education.map(edu => (
-            <div key={edu.id} className="flex justify-between mb-3">
+            <div key={edu.id} className="flex justify-between mb-[12px]">
               <div>
                 <span className="text-[13px] font-bold">{edu.school}</span>
                 {edu.degree && (
                   <span className="text-[13px] font-medium italic"> — {edu.degree}</span>
                 )}
                 {edu.grade && (
-                  <span className="text-[11px] text-zinc-400 ml-2">({edu.grade})</span>
+                  <span className="text-[11px] text-zinc-400 ml-[8px]">({edu.grade})</span>
                 )}
               </div>
-              <span className="text-[11px] text-zinc-400 shrink-0 ml-4">{edu.dates || edu.year}</span>
+              <span className="text-[11px] text-zinc-400 shrink-0 ml-[16px]">{edu.dates || edu.year}</span>
             </div>
           ))}
         </section>
@@ -181,7 +181,7 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
       {isSkillsObject && Object.keys(skills).length > 0 && (
         <section>
           {renderSectionHeader('Core Expertise')}
-          <div className="space-y-2">
+          <div className="space-y-[8px]">
             {Object.entries(skills).map(([category, value]) => (
               <div key={category} className="text-[12px]">
                 <span className="font-bold" style={{ color: accentColor }}>{category}: </span>
@@ -196,11 +196,11 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
       {Array.isArray(skills) && skillsList.length > 0 && (
         <section>
           {renderSectionHeader('Core Expertise')}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-[8px]">
             {skillsList.map((skill, i) => (
               <span
                 key={i}
-                className="text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-tighter"
+                className="text-[11px] font-bold px-[8px] py-[2px] rounded uppercase tracking-tighter"
                 style={{
                   border: `1px solid ${accentColor}20`,
                   color: accentColor,
@@ -218,7 +218,7 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
       {achievements && achievements.length > 0 && achievements.some(a => a && a.trim()) && (
         <section>
           {renderSectionHeader('Achievements & Leadership')}
-          <ul className="space-y-2">
+          <ul className="space-y-[8px]">
             {achievements.map((ach, i) => (
               ach && ach.trim() && <li key={i} className={s.bullet}>• {ach}</li>
             ))}
@@ -227,7 +227,7 @@ const ResumeOutput = ({ data, template, visual = {}, isMock = false }) => {
       )}
 
       {!isMock && (
-        <div className="mt-20 pt-10 border-t border-zinc-50 text-[8px] text-center text-zinc-300 uppercase tracking-widest">
+        <div className="mt-[80px] pt-[40px] border-t border-zinc-50 text-[8px] text-center text-zinc-300 uppercase tracking-widest">
           Rendered by Lexicon Premium Engine (XeLaTeX-v4) — Generated {new Date().toLocaleDateString()}
         </div>
       )}

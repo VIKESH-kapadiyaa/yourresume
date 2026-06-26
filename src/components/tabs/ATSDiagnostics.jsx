@@ -342,13 +342,13 @@ Please improve this resume to better pass ATS systems for the target role. Incor
   const TabButton = ({ id, icon: Icon, label }) => (
     <button
       onClick={() => setResultTab(id)}
-      className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold uppercase tracking-widest transition-all border-b-2 ${
+      className={`flex-none md:flex-1 flex items-center justify-center gap-2 py-3 px-4 text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${
         resultTab === id 
           ? 'border-zinc-900 text-zinc-900 bg-zinc-50' 
           : 'border-transparent text-zinc-400 hover:text-zinc-600 hover:bg-zinc-50/50'
       }`}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className="w-3.5 h-3.5 md:w-4 md:h-4" />
       {label}
     </button>
   );
@@ -356,13 +356,13 @@ Please improve this resume to better pass ATS systems for the target role. Incor
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-black tracking-tight text-zinc-900 mb-2">ATS Diagnostics</h2>
-          <p className="text-zinc-500 text-sm">Deep AI-powered resume parsing and analysis against ATS constraints.</p>
+          <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">ATS Diagnostics</h2>
+          <p className="text-zinc-500 text-xs md:text-sm">Deep AI-powered resume parsing and analysis against ATS constraints.</p>
         </div>
         {step !== STEP_INPUT && (
-          <button onClick={resetAnalysis} className="flex items-center gap-2 text-xs font-bold text-zinc-600 hover:text-black bg-white border border-zinc-200 shadow-sm px-4 py-2 rounded-lg transition-all">
+          <button onClick={resetAnalysis} className="flex items-center gap-2 text-xs font-bold text-zinc-600 hover:text-black bg-white border border-zinc-200 shadow-sm px-4 py-2 rounded-lg transition-all w-full sm:w-auto justify-center">
             <RotateCcw className="w-3.5 h-3.5" />
             New Analysis
           </button>
@@ -372,14 +372,14 @@ Please improve this resume to better pass ATS systems for the target role. Incor
       {/* ═══════════════ STEP 1: INPUT ═══════════════ */}
       {step === STEP_INPUT && (
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center">
+          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
                 <Briefcase className="w-5 h-5 text-zinc-900" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900">Target Role <span className="text-zinc-400">*</span></h3>
-                <p className="text-[11px] text-zinc-500">What position are you applying for?</p>
+                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Target Role <span className="text-zinc-400">*</span></h3>
+                <p className="text-[10px] md:text-[11px] text-zinc-500">What position are you applying for?</p>
               </div>
             </div>
             <input
@@ -391,14 +391,14 @@ Please improve this resume to better pass ATS systems for the target role. Incor
             />
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center">
+          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
                 <Target className="w-5 h-5 text-zinc-900" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900">Job Description <span className="text-zinc-400 text-sm font-normal">(Optional)</span></h3>
-                <p className="text-[11px] text-zinc-500">Paste the full JD for deep, granular keyword matching</p>
+                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Job Description <span className="text-zinc-400 text-xs md:text-sm font-normal">(Optional)</span></h3>
+                <p className="text-[10px] md:text-[11px] text-zinc-500">Paste the full JD for deep, granular keyword matching</p>
               </div>
             </div>
             <textarea
@@ -409,18 +409,18 @@ Please improve this resume to better pass ATS systems for the target role. Incor
             />
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center">
+          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
+              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
                 <FileText className="w-5 h-5 text-zinc-900" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900">Select Resume</h3>
-                <p className="text-[11px] text-zinc-500">Choose which resume to deeply analyze</p>
+                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Select Resume</h3>
+                <p className="text-[10px] md:text-[11px] text-zinc-500">Choose which resume to deeply analyze</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 onClick={() => setResumeSource('current')}
                 className={`flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all ${
@@ -538,7 +538,7 @@ Please improve this resume to better pass ATS systems for the target role. Incor
           {/* Main Content Area - White Container */}
           <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">
             {/* Tabs */}
-            <div className="flex border-b border-zinc-200 bg-white">
+            <div className="flex border-b border-zinc-200 bg-white overflow-x-auto scrollbar-hide">
               <TabButton id="overview" icon={BarChart3} label="Overview" />
               <TabButton id="deep_dive" icon={TextSearch} label="Deep Dive" />
               <TabButton id="keywords" icon={Key} label="Keywords" />
@@ -546,17 +546,17 @@ Please improve this resume to better pass ATS systems for the target role. Incor
             </div>
 
             {/* Tab Contents */}
-            <div className="p-8">
+            <div className="p-5 md:p-8">
               
               {/* TAB: OVERVIEW */}
               {resultTab === 'overview' && (
                 <div className="space-y-8 animate-in fade-in">
-                  <div className="flex items-center gap-8">
-                    <div className="relative shrink-0">
-                      <svg className="w-36 h-36 transform -rotate-90">
-                        <circle cx="72" cy="72" r="64" strokeWidth="8" fill="transparent" className="stroke-zinc-100" />
+                  <div className="flex flex-col md:flex-row items-center md:items-start gap-6 md:gap-8 text-center md:text-left">
+                    <div className="relative shrink-0 mx-auto md:mx-0">
+                      <svg className="w-28 h-28 md:w-36 md:h-36 transform -rotate-90">
+                        <circle cx="50%" cy="50%" r="42%" strokeWidth="8" fill="transparent" className="stroke-zinc-100" />
                         <circle
-                          cx="72" cy="72" r="64"
+                          cx="50%" cy="50%" r="42%"
                           strokeWidth="8"
                           fill="transparent"
                           strokeDasharray={circumference}
@@ -566,23 +566,23 @@ Please improve this resume to better pass ATS systems for the target role. Incor
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-4xl font-black text-zinc-900">{aiAnalysis.overallScore || 0}</span>
-                        <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-400">ATS Score</span>
+                        <span className="text-3xl md:text-4xl font-black text-zinc-900">{aiAnalysis.overallScore || 0}</span>
+                        <span className="text-[8px] md:text-[9px] font-bold uppercase tracking-widest text-zinc-400">ATS Score</span>
                       </div>
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-3">
-                        <span className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest rounded-full bg-zinc-100 text-zinc-900 border border-zinc-200">
+                      <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 md:gap-3 mb-3">
+                        <span className="px-3 py-1.5 text-[9px] md:text-[10px] font-bold uppercase tracking-widest rounded-full bg-zinc-100 text-zinc-900 border border-zinc-200">
                           {aiAnalysis.verdict}
                         </span>
-                        <span className="text-xs text-zinc-500">for <strong className="text-zinc-900">{role}</strong></span>
+                        <span className="text-[11px] md:text-xs text-zinc-500">for <strong className="text-zinc-900">{role}</strong></span>
                       </div>
-                      <p className="text-sm text-zinc-600 leading-relaxed">{aiAnalysis.summary}</p>
+                      <p className="text-xs md:text-sm text-zinc-600 leading-relaxed">{aiAnalysis.summary}</p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6 pt-4 border-t border-zinc-100">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-zinc-100">
                     <div>
                       <h3 className="font-black text-xs tracking-tight text-zinc-900 flex items-center gap-2 mb-3">
                         <CheckCircle className="w-4 h-4 text-zinc-400" /> Top Strengths
@@ -675,7 +675,7 @@ Please improve this resume to better pass ATS systems for the target role. Incor
               {/* TAB: KEYWORDS */}
               {resultTab === 'keywords' && (
                 <div className="space-y-8 animate-in fade-in">
-                  <div className="grid grid-cols-2 gap-4 mb-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                     <div className="bg-zinc-50 rounded-xl p-4 border border-zinc-200">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1">Keywords Found</p>
                       <p className="text-3xl font-black text-zinc-900">{keywordDiagnostics?.matchCount}<span className="text-zinc-400 text-xl">/{keywordDiagnostics?.totalKeywords}</span></p>
@@ -749,7 +749,7 @@ Please improve this resume to better pass ATS systems for the target role. Incor
           </div>
 
           {/* AI Auto-Fix (Clean Monochrome) */}
-          <div className="bg-zinc-900 rounded-2xl p-8 text-white shadow-xl">
+          <div className="bg-zinc-900 rounded-2xl p-5 md:p-8 text-white shadow-xl">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-3">
                 <Sparkles className="w-5 h-5 text-zinc-400" />

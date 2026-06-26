@@ -283,11 +283,11 @@ const useResumeStore = create((set, get) => ({
   setActiveTemplate: (template) => set({ activeTemplate: template }),
 
   // --- Version History Actions ---
-  saveVersion: (label) => set((state) => ({
+  saveVersion: (name) => set((state) => ({
     versions: [
       {
         id: Date.now(),
-        label: label || `Version ${state.versions.length + 1}`,
+        name: name || `Version ${state.versions.length + 1}`,
         timestamp: new Date().toISOString(),
         data: JSON.parse(JSON.stringify(state.resumeData)),
         visual: JSON.parse(JSON.stringify(state.visual)),
@@ -295,6 +295,10 @@ const useResumeStore = create((set, get) => ({
       },
       ...state.versions
     ]
+  })),
+
+  updateVersionName: (id, name) => set((state) => ({
+    versions: state.versions.map(v => v.id === id ? { ...v, name } : v)
   })),
 
   restoreVersion: (id) => set((state) => {

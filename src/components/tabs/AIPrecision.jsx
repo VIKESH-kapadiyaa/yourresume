@@ -247,90 +247,90 @@ CRITICAL RULES:
   const lineCount = useMemo(() => (latexCode || '').split('\n').length, [latexCode]);
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-500">
+    <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500">
       {/* Page Header */}
       <div>
-        <h2 className="text-3xl font-black tracking-tight text-zinc-900 mb-2">AI LaTeX Suite</h2>
+        <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">AI LaTeX Suite</h2>
         <p className="text-zinc-400 text-sm">Convert rough notes into beautiful LaTeX resume documents, and edit code manually with real-time compilation.</p>
       </div>
 
       {/* AI LaTeX Editor workspace */}
-      <div className="bg-white rounded-2xl border border-zinc-200 p-8 shadow-sm">
+      <div className="bg-white rounded-2xl border border-zinc-200 p-4 md:p-8 shadow-sm">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-violet-50 flex items-center justify-center">
-              <Terminal className="w-5 h-5 text-violet-600" />
-            </div>
-            <div>
-              <h3 className="font-black text-lg tracking-tight">AI LaTeX Editor</h3>
-              <p className="text-[11px] text-zinc-400">Generate LaTeX code using AI or edit it manually with real-time compilation</p>
-            </div>
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-violet-50 flex items-center justify-center shrink-0">
+            <Terminal className="w-4 h-4 md:w-5 md:h-5 text-violet-600" />
           </div>
-          <div className="flex items-center gap-2">
-            {/* Open Fullscreen Editor */}
-            <button
-              onClick={() => {
-                if (!latexCode.trim()) {
-                  setLatexCode(convertToLaTeX(resumeData));
-                }
-                setShowModal(true);
-              }}
-              className="flex items-center gap-2 text-xs font-bold text-violet-600 hover:text-violet-800 bg-violet-50 border border-violet-200 px-3 py-1.5 rounded-lg transition-all hover:bg-violet-100"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              Fullscreen Editor
-            </button>
-            {/* Load current resume button */}
-            <button
-              onClick={() => {
+          <div>
+            <h3 className="font-black text-base md:text-lg tracking-tight">AI LaTeX Editor</h3>
+            <p className="text-[10px] md:text-[11px] text-zinc-400">Generate or edit LaTeX with real-time compilation</p>
+          </div>
+        </div>
+
+        {/* Actions Below Header */}
+        <div className="flex items-center gap-2 mb-6 w-full sm:w-auto">
+          {/* Open Fullscreen Editor */}
+          <button
+            onClick={() => {
+              if (!latexCode.trim()) {
                 setLatexCode(convertToLaTeX(resumeData));
-                setSubTab('editor');
-              }}
-              className="text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-lg transition-all"
-            >
-              Load Current Resume
-            </button>
-          </div>
+              }
+              setShowModal(true);
+            }}
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 md:gap-2 text-xs font-bold text-violet-600 hover:text-violet-800 bg-violet-50 border border-violet-200 px-2.5 md:px-3 py-1.5 rounded-lg transition-all hover:bg-violet-100"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Fullscreen</span> Editor
+          </button>
+          {/* Load current resume button */}
+          <button
+            onClick={() => {
+              setLatexCode(convertToLaTeX(resumeData));
+              setSubTab('editor');
+            }}
+            className="flex-1 sm:flex-none text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-zinc-50 border border-zinc-200 px-2.5 md:px-3 py-1.5 rounded-lg transition-all text-center"
+          >
+            Load Resume
+          </button>
         </div>
 
         {/* Sub-Tabs: Messy Input vs Raw LaTeX */}
         <div className="flex gap-2 mb-6 border-b border-zinc-100 pb-3">
           <button
             onClick={() => setSubTab('input')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               subTab === 'input' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
             }`}
           >
-            AI Prompt / Messy Input
+            AI Prompt
           </button>
           <button
             onClick={() => setSubTab('editor')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               subTab === 'editor' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
             }`}
           >
-            LaTeX Code Editor {latexCode ? '✓' : ''}
+            LaTeX Editor {latexCode ? '✓' : ''}
           </button>
         </div>
 
         {subTab === 'input' && (
           <div className="space-y-4">
             <textarea
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-50 hover:border-zinc-300 h-48 resize-none leading-relaxed"
-              placeholder="Paste your raw, messy resume details here (e.g. 'I worked at Stellar Cloud as a Lead architect... I reduced cloud bills by 1.2M... I did B.tech at Stanford'). AI will generate flawless LaTeX..."
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-50 hover:border-zinc-300 h-40 md:h-48 resize-none leading-relaxed"
+              placeholder="Paste your raw, messy resume details here... AI will generate flawless LaTeX..."
               value={messyInput}
               onChange={e => setMessyInput(e.target.value)}
             />
             <button
               onClick={handleGenerateLaTeX}
               disabled={latexLoading || !messyInput.trim()}
-              className="w-full py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full py-3 md:py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {latexLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Generating LaTeX...
+                  Generating...
                 </>
               ) : (
                 <>
@@ -345,12 +345,12 @@ CRITICAL RULES:
         {subTab === 'editor' && (
           <div className="space-y-4">
             {/* Syntax-Highlighted Code Editor */}
-            <div className="flex bg-[#09090b] rounded-xl border border-zinc-800 font-mono text-[13px] relative shadow-inner overflow-hidden h-[550px]">
+            <div className="flex bg-[#09090b] rounded-xl border border-zinc-800 font-mono text-[12px] md:text-[13px] relative shadow-inner overflow-hidden h-[350px] md:h-[550px]">
               {/* Line Numbers */}
               <div
                 ref={lineNumbersRef}
-                className="text-zinc-600 text-right select-none font-mono text-[13px] leading-[22px] border-r border-zinc-800 overflow-hidden shrink-0 py-4"
-                style={{ width: '48px', paddingRight: '8px' }}
+                className="text-zinc-600 text-right select-none font-mono text-[12px] md:text-[13px] leading-[22px] border-r border-zinc-800 overflow-hidden shrink-0 py-4"
+                style={{ width: '40px', paddingRight: '6px' }}
               >
                 {Array.from({ length: lineCount }, (_, i) => (
                   <div key={i} className="h-[22px]">{i + 1}</div>
@@ -362,7 +362,7 @@ CRITICAL RULES:
                 {/* Syntax highlight underlay */}
                 <pre
                   ref={highlightRef}
-                  className="absolute inset-0 font-mono text-[13px] leading-[22px] p-4 m-0 overflow-auto whitespace-pre pointer-events-none"
+                  className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 overflow-auto whitespace-pre pointer-events-none"
                   style={{ color: '#e4e4e7', tabSize: 2 }}
                   aria-hidden="true"
                   dangerouslySetInnerHTML={{ __html: highlightedHTML + '\n' }}
@@ -371,7 +371,7 @@ CRITICAL RULES:
                 {/* Transparent textarea on top */}
                 <textarea
                   ref={textareaRef}
-                  className="absolute inset-0 font-mono text-[13px] leading-[22px] p-4 m-0 w-full h-full bg-transparent text-transparent caret-violet-400 outline-none resize-none overflow-auto whitespace-pre"
+                  className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 w-full h-full bg-transparent text-transparent caret-violet-400 outline-none resize-none overflow-auto whitespace-pre"
                   style={{ tabSize: 2, caretColor: '#a78bfa' }}
                   value={latexCode}
                   onChange={(e) => setLatexCode(e.target.value)}
@@ -383,11 +383,11 @@ CRITICAL RULES:
               </div>
             </div>
 
-            <div className="flex gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <button
                 onClick={handleCompileApply}
                 disabled={!latexCode.trim()}
-                className="flex-1 py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2"
+                className="flex-1 py-3 md:py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2"
               >
                 <Sparkles className="w-4 h-4" />
                 Compile & Apply
@@ -395,7 +395,7 @@ CRITICAL RULES:
               <button
                 onClick={() => copyToClipboard(latexCode)}
                 disabled={!latexCode}
-                className="px-5 py-3.5 bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-zinc-50 transition-all flex items-center gap-2"
+                className="px-5 py-3 md:py-3.5 bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-zinc-50 transition-all flex items-center justify-center gap-2"
               >
                 <Copy className="w-4 h-4" />
                 Copy
