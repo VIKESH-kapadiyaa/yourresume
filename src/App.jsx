@@ -431,6 +431,11 @@ export default function App() {
         </div>
       )}
 
+      {/* ── Dedicated Print Container (Hidden on screen) ── */}
+      <div id="print-only-resume" className="hidden">
+        <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
+      </div>
+
       {/* Global Styles */}
       <style>{`
         .premium-input {
@@ -465,8 +470,8 @@ export default function App() {
             print-color-adjust: exact;
             background: white !important;
           }
-          /* Hide everything except the Live Preview aside */
-          aside.z-20, main, header, button, .absolute.bottom-12, nav.fixed {
+          /* Hide all UI elements */
+          aside, main, header, button, nav, .absolute, .fixed {
             display: none !important;
           }
           /* Strip all CSS layout constraints from the HTML/Body/Root hierarchy */
@@ -477,17 +482,9 @@ export default function App() {
             position: static !important;
             display: block !important;
           }
-          /* Allow the right aside to take full page */
-          aside.xl\\:flex {
+          /* Ensure the dedicated print area is perfectly sized to A4 and at the top */
+          #print-only-resume {
             display: block !important;
-            width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            background: white !important;
-            position: static !important;
-          }
-          /* Ensure the print area is perfectly sized to A4 and at the top */
-          #resume-print-area {
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
@@ -498,6 +495,7 @@ export default function App() {
             box-shadow: none !important;
             transform: none !important;
             overflow: hidden !important;
+            background: white !important;
           }
         }
 
