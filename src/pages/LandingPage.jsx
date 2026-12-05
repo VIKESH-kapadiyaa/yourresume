@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import useResumeStore from '../store/useResumeStore';
 import useAdminStore from '../store/useAdminStore';
+import { TEMPLATES_CATALOG, TEMPLATE_CATEGORIES } from '../data/templatesCatalog';
 
 const ROLE_DATA = {
   'TECH & AI': {
@@ -314,6 +315,8 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
   const [quickRole, setQuickRole] = useState('');
   const [modalSubmitted, setModalSubmitted] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [landingTplCat, setLandingTplCat] = useState('All');
+  const [landingTplCount, setLandingTplCount] = useState(10);
 
   const updatePersonalInfo = useResumeStore((s) => s.updatePersonalInfo);
   const setVisual = useResumeStore((s) => s.setVisual);
@@ -1122,12 +1125,12 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
             </section>
           </PerspectiveReveal>
 
-          {/* SECTION 3: VISUAL 5-TEMPLATE SHOWCASE */}
+          {/* SECTION 3: VISUAL 110+ TEMPLATE SHOWCASE */}
           <section id="templates" className="mt-10">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-4">
               <div>
                 <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
-                  100+ Free Templates
+                  {TEMPLATES_CATALOG.length} Free Templates
                 </span>
                 <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.5rem] uppercase leading-[0.95]">
                   SWITCH LAYOUTS IN ONE CLICK
@@ -1140,23 +1143,91 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
                 onClick={onStart}
                 className="self-start md:self-auto bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
               >
-                Explore All 110+ Templates
+                Explore All {TEMPLATES_CATALOG.length} Templates
               </motion.button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              {TEMPLATE_CARDS.map((tpl, idx) => (
-                <PerspectiveReveal key={tpl.id} delay={idx * 0.06}>
-                  <TiltTemplateCard
-                    tpl={tpl}
-                    onClick={() => {
-                      setActiveTemplate(tpl.id);
-                      openEditorModal(tpl.name);
-                    }}
-                  />
-                </PerspectiveReveal>
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap gap-1.5 mb-5">
+              {TEMPLATE_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setLandingTplCat(cat);
+                    setLandingTplCount(10);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                    landingTplCat === cat
+                      ? 'bg-[#1A1C1E] text-white shadow-xs'
+                      : 'bg-white text-[#5A6068] border border-[#E8ECEF] hover:border-[#58828B]'
+                  }`}
+                >
+                  {cat}
+                </button>
               ))}
             </div>
+
+            {(() => {
+              const filtered = TEMPLATES_CATALOG.filter(
+                (t) => landingTplCat === 'All' || t.categories.includes(landingTplCat)
+              );
+              const backdrops = [
+                'from-[#DCE6E8] to-[#EEF3F4]',
+                'from-[#F6DCE1] to-[#FBF2F4]',
+                'from-[#E5ECEE] to-[#F4F6F7]',
+                'from-[#E4E7EA] to-[#F4F6F7]',
+                'from-[#DCE6E8] to-[#F4F6F7]',
+              ];
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {filtered.slice(0, landingTplCount).map((tpl, idx) => {
+                      const cardTpl = {
+                        id: tpl.id,
+                        name: tpl.name,
+                        category: tpl.variant,
+                        backdrop: backdrops[idx % backdrops.length],
+                        headerStyle:
+                          tpl.layout === 'executive'
+                            ? 'left-bar'
+                            : tpl.layout === 'academic'
+                              ? 'double-rule'
+                              : tpl.layout === 'apex'
+                                ? 'bold-center'
+                                : 'center-line',
+                        accent: tpl.accentColor,
+                      };
+                      return (
+                        <PerspectiveReveal key={tpl.id} delay={(idx % 5) * 0.04}>
+                          <TiltTemplateCard
+                            tpl={cardTpl}
+                            onClick={() => {
+                              setActiveTemplate(tpl.id);
+                              setVisual('accentColor', tpl.accentColor);
+                              setVisual('fontFamily', tpl.fontFamily);
+                              setVisual('fontSize', tpl.fontSize);
+                              openEditorModal(tpl.name);
+                            }}
+                          />
+                        </PerspectiveReveal>
+                      );
+                    })}
+                  </div>
+                  {landingTplCount < filtered.length && (
+                    <div className="flex justify-center mt-5">
+                      <button
+                        type="button"
+                        onClick={() => setLandingTplCount((c) => c + 15)}
+                        className="px-6 py-2.5 rounded-full bg-white border border-[#E8ECEF] hover:border-[#58828B] text-[#1A1C1E] text-xs font-bold cursor-pointer transition-colors shadow-xs"
+                      >
+                        Show More Templates ({filtered.length - landingTplCount} more available)
+                      </button>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </section>
 
           {/* SECTION 3.5: STUDIO SPECS & COMPARISON */}

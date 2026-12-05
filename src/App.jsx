@@ -40,6 +40,14 @@ import useResumeStore from './store/useResumeStore';
 import useAdminStore from './store/useAdminStore';
 import { PDFDocument } from './components/resume/PDFDocument';
 import { pdf } from '@react-pdf/renderer';
+import {
+  supabase,
+  loadUserCloudData,
+  saveResumeToCloud,
+  saveVersionToCloud,
+  saveAtsReportToCloud,
+  syncUserProfile,
+} from './lib/supabase';
 
 function getRouteFromPath(pathname) {
   if (pathname === '/admin') return { view: 'admin', authMode: 'signin' };
@@ -82,6 +90,7 @@ export default function App() {
   const updatePersonalInfo = useResumeStore(s => s.updatePersonalInfo);
   const setActiveTemplate = useResumeStore(s => s.setActiveTemplate);
   const atsResults = useResumeStore(s => s.atsResults);
+  const hydrateFromCloud = useResumeStore(s => s.hydrateFromCloud);
   const adminConfig = useAdminStore(s => s.config);
   const recordEvent = useAdminStore(s => s.recordEvent);
 
@@ -292,19 +301,91 @@ export default function App() {
     }
   };
 
-  const handleAuthSuccess = (signedInUser) => {
+  // Restore Supabase session & cloud data on load / auth state changes
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+
+    const applySession = async (session) => {
+      if (!active || !session?.user) return;
+      const supaUser = session.user;
+      const nextUser = {
+        id: supaUser.id,
+        name: supaUser.user_metadata?.full_name || supaUser.email?.split('@')[0] || 'User',
+        email: supaUser.email || '',
+      };
+      setUser(nextUser);
+      try {
+        localStorage.setItem('lexicon_user', JSON.stringify(nextUser));
+      } catch {
+        // Ignore storage errors
+      }
+      await syncUserProfile(supaUser.id, {
+        fullName: nextUser.name,
+        email: nextUser.email,
+        avatarUrl: supaUser.user_metadata?.avatar_url || '',
+      });
+      const cloud = await loadUserCloudData(supaUser.id);
+      if (active && cloud) {
+        hydrateFromCloud(cloud);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) applySession(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        applySession(session);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, [hydrateFromCloud]);
+
+  // Auto-save resumeData, visual, and activeTemplate to Supabase (debounced)
+  useEffect(() => {
+    if (!supabase || !user?.id) return;
+    const timer = setTimeout(() => {
+      saveResumeToCloud(user.id, { resumeData, visual, activeTemplate });
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [user?.id, resumeData, visual, activeTemplate]);
+
+  // Auto-save ATS diagnostics report to Supabase when generated
+  useEffect(() => {
+    if (!supabase || !user?.id || !atsResults) return;
+    saveAtsReportToCloud(user.id, '', atsResults);
+  }, [user?.id, atsResults]);
+
+  const handleAuthSuccess = async (signedInUser) => {
     setUser(signedInUser);
     try {
       localStorage.setItem('lexicon_user', JSON.stringify(signedInUser));
     } catch {
       // Ignore storage errors
     }
+    if (signedInUser?.id) {
+      const cloud = await loadUserCloudData(signedInUser.id);
+      if (cloud) hydrateFromCloud(cloud);
+    }
     // New signups start on Smart Import; returning logins go straight to Master Content
     setActiveTab(authMode === 'signup' ? 'import' : 'content');
     navigateTo('dashboard');
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Ignore signOut errors
+      }
+    }
     setUser(null);
     try {
       localStorage.removeItem('lexicon_user');
@@ -356,6 +437,13 @@ export default function App() {
             localStorage.setItem('lexicon_user', JSON.stringify(nextUser));
           } catch {
             // Ignore storage errors
+          }
+          if (nextUser?.id) {
+            syncUserProfile(nextUser.id, {
+              fullName: nextUser.name,
+              email: nextUser.email,
+              targetRole: resumeData?.personalInfo?.role || '',
+            });
           }
         }}
         onSignOut={handleSignOut}
@@ -493,6 +581,14 @@ export default function App() {
                 icon={History}
                 onClick={() => {
                   saveVersion();
+                  if (user?.id) {
+                    saveVersionToCloud(user.id, {
+                      name: `Version ${versions.length + 1}`,
+                      data: resumeData,
+                      visual,
+                      template: activeTemplate,
+                    });
+                  }
                   setActiveTab('history');
                 }}
               >

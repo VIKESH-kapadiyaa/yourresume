@@ -53,6 +53,18 @@ const useResumeStore = create((set) => ({
   atsResults: null,
   setAtsResults: (results) => set({ atsResults: results }),
   clearAtsResults: () => set({ atsResults: null }),
+  setVersions: (versions) => set({ versions }),
+  hydrateFromCloud: (cloud) => set((state) => ({
+    resumeData: cloud?.resume?.resume_data && Object.keys(cloud.resume.resume_data).length > 0
+      ? { ...INITIAL_DATA, ...cloud.resume.resume_data }
+      : state.resumeData,
+    visual: cloud?.resume?.visual && Object.keys(cloud.resume.visual).length > 0
+      ? { ...INITIAL_VISUAL, ...cloud.resume.visual }
+      : state.visual,
+    activeTemplate: cloud?.resume?.active_template || state.activeTemplate,
+    versions: cloud?.versions?.length ? cloud.versions : state.versions,
+    atsResults: cloud?.atsReport || state.atsResults,
+  })),
 
   // --- Resume Data Actions ---
   setResumeData: (data) => set({ resumeData: data }),

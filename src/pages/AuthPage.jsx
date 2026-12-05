@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, User, CheckCircle2 } from 'lucide-react';
 import useAdminStore from '../store/useAdminStore';
+import { supabase, syncUserProfile } from '../lib/supabase';
 
 const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
   const [mode, setMode] = useState(initialMode); // 'signin' | 'signup'
@@ -10,13 +11,38 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const footerBranding = useAdminStore((s) => s.config.landing.footerBranding);
   const isSignUp = mode === 'signup';
 
-  const handleSubmit = (e) => {
+  const handleGoogleAuth = async () => {
+    setError('');
+    setInfo('');
+    if (!supabase) {
+      setError('Supabase is not configured. Check your .env keys.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/dashboard`,
+        },
+      });
+      if (oauthErr) throw oauthErr;
+    } catch (err) {
+      setError(err?.message || 'Google sign-in failed.');
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setInfo('');
 
     const trimmedEmail = email.trim();
     const trimmedName = fullName.trim();
@@ -31,6 +57,55 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
     }
     if (password.length < 6) {
       setError('Password must be at least 6 characters.');
+      return;
+    }
+
+    if (supabase) {
+      setLoading(true);
+      try {
+        if (isSignUp) {
+          const { data, error: signUpErr } = await supabase.auth.signUp({
+            email: trimmedEmail,
+            password,
+            options: { data: { full_name: trimmedName } },
+          });
+          if (signUpErr) throw signUpErr;
+          if (data?.user && !data?.session) {
+            setInfo('Account created! Please check your email inbox to confirm your account, then sign in.');
+            setMode('signin');
+            setLoading(false);
+            return;
+          }
+          const supaUser = data?.user;
+          const user = {
+            id: supaUser?.id,
+            name: trimmedName,
+            email: trimmedEmail,
+            signedInAt: new Date().toISOString(),
+          };
+          await syncUserProfile(supaUser?.id, user);
+          if (onAuthSuccess) onAuthSuccess(user);
+        } else {
+          const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+            email: trimmedEmail,
+            password,
+          });
+          if (signInErr) throw signInErr;
+          const supaUser = data?.user;
+          const user = {
+            id: supaUser?.id,
+            name: supaUser?.user_metadata?.full_name || trimmedEmail.split('@')[0],
+            email: supaUser?.email || trimmedEmail,
+            signedInAt: new Date().toISOString(),
+          };
+          await syncUserProfile(supaUser?.id, user);
+          if (onAuthSuccess) onAuthSuccess(user);
+        }
+      } catch (err) {
+        setError(err?.message || 'Authentication failed.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -98,14 +173,14 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
                 {isSignUp ? 'START YOUR CAREER UPGRADE' : 'WELCOME BACK TO LEXICON'}
               </h2>
               <p className="text-white/85 text-xs sm:text-sm leading-relaxed mt-3">
-                Import your existing resume, polish bullets with AI, run ATS diagnostics, and export clean PDF &amp; DOCX files.
+                Import your existing resume, polish bullets with AI, run ATS diagnostics, and export clean A4 PDFs.
               </p>
             </div>
 
             <div className="relative z-10 mt-8 space-y-2.5">
               {[
                 'Smart PDF, DOCX & TXT import (up to 5 MB)',
-                '5 precision templates with 1-page auto-fit',
+                '110+ templates with 1-page A4 auto-fit',
                 '0–100 ATS keyword & impact diagnostics',
               ].map((item) => (
                 <div
@@ -171,6 +246,28 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
                   )}
                   <span className="relative z-10">Sign Up</span>
                 </button>
+              </div>
+
+              {/* Google OAuth Button */}
+              <button
+                type="button"
+                onClick={handleGoogleAuth}
+                disabled={loading}
+                className="w-full py-3 px-4 rounded-full bg-white border border-[#E2E6E8] hover:border-[#1A1C1E] hover:bg-[#F8FAFB] text-[#1A1C1E] text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-50"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.08.72-2.45 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.18 7.21 24 12 24Z" />
+                  <path fill="#FBBC05" d="M5.03 14.02A7.18 7.18 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z" />
+                </svg>
+                {isSignUp ? 'Continue with Google' : 'Sign in with Google'}
+              </button>
+
+              <div className="flex items-center gap-3 my-5">
+                <div className="flex-1 h-px bg-[#E8ECEF]" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">or with email</span>
+                <div className="flex-1 h-px bg-[#E8ECEF]" />
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -246,11 +343,18 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
                   </div>
                 )}
 
+                {info && (
+                  <div className="bg-[#EEF3F4] text-[#466B73] text-xs font-semibold rounded-xl px-4 py-2.5">
+                    {info}
+                  </div>
+                )}
+
                 <button
                   type="submit"
-                  className="w-full py-3.5 bg-[#1A1C1E] hover:bg-[#58828B] text-white rounded-full text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2"
+                  disabled={loading}
+                  className="w-full py-3.5 bg-[#1A1C1E] hover:bg-[#58828B] text-white rounded-full text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-50"
                 >
-                  {isSignUp ? 'Create Account' : 'Sign In'}
+                  {loading ? 'Please wait...' : (isSignUp ? 'Create Account' : 'Sign In')}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
