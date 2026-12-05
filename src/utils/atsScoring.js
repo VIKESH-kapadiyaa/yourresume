@@ -30,7 +30,7 @@ function extractKeywords(text) {
   
   const words = text
     .toLowerCase()
-    .replace(/[^a-z0-9+#.\-\/\s]/g, ' ')
+    .replace(/[^a-z0-9+#.\-/\s]/g, ' ')
     .split(/\s+/)
     .filter(w => w.length > 1 && !STOP_WORDS.has(w));
   
@@ -45,7 +45,7 @@ function extractKeywords(text) {
 function extractPhrases(text) {
   if (!text) return new Set();
   
-  const cleaned = text.toLowerCase().replace(/[^a-z0-9+#.\-\/\s]/g, ' ');
+  const cleaned = text.toLowerCase().replace(/[^a-z0-9+#.\-/\s]/g, ' ');
   const words = cleaned.split(/\s+/).filter(w => w.length > 1);
   const phrases = new Set();
   
@@ -82,7 +82,6 @@ export function runATSDiagnostics(resumeText, jobDescription) {
   const resumeKeywords = extractKeywords(resumeText);
   const resumeLower = resumeText.toLowerCase();
   const jdPhrases = extractPhrases(jobDescription);
-  const resumePhrases = extractPhrases(resumeText);
   
   // Sort JD keywords by frequency (most important first)
   const sortedJDKeywords = [...jdKeywords.entries()]
@@ -125,7 +124,7 @@ export function runATSDiagnostics(resumeText, jobDescription) {
     const weight = m.importance === 'high' ? 3 : m.importance === 'medium' ? 2 : 1;
     return acc + weight;
   }, 0);
-  const weightedTotal = sortedJDKeywords.reduce((acc, [_, freq]) => {
+  const weightedTotal = sortedJDKeywords.reduce((acc, [, freq]) => {
     const weight = freq >= 3 ? 3 : freq >= 2 ? 2 : 1;
     return acc + weight;
   }, 0);

@@ -1,5 +1,5 @@
-import React, { useRef, useCallback, useMemo, useEffect, useState } from 'react';
-import { X, Sparkles, Copy, Maximize2, Minimize2, ChevronRight, ChevronLeft } from 'lucide-react';
+import { useRef, useCallback, useMemo, useEffect, useState } from 'react';
+import { X, Sparkles, Copy, ChevronRight, ChevronLeft } from 'lucide-react';
 import ResumeOutput from '../resume/ResumeOutput';
 import useResumeStore from '../../store/useResumeStore';
 import { parseLaTeX } from '../../utils/latexParser';
@@ -45,12 +45,12 @@ const LaTeXEditorModal = ({ isOpen, onClose, latexCode, setLatexCode }) => {
 
   // Live preview: parse LaTeX to resume data
   useEffect(() => {
-    if (!latexCode.trim()) {
-      setLastCompiledData(null);
-      setPreviewError('');
-      return;
-    }
     const timer = setTimeout(() => {
+      if (!latexCode.trim()) {
+        setLastCompiledData(null);
+        setPreviewError('');
+        return;
+      }
       try {
         const parsed = parseLaTeX(latexCode);
         setLastCompiledData(parsed);

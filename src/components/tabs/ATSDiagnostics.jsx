@@ -1,17 +1,32 @@
-import React, { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import {
-  Target, CheckCircle, AlertTriangle, XCircle, ChevronDown, ChevronUp,
-  TrendingUp, Upload, FileText, Briefcase, Loader2, Sparkles,
+  Target, CheckCircle, AlertTriangle, XCircle,
+  Upload, FileText, Briefcase, Loader2, Sparkles,
   ArrowRight, RotateCcw, Shield, Brain, BarChart3, LayoutList, TextSearch, Key
 } from 'lucide-react';
 import { runATSDiagnostics } from '../../utils/atsScoring';
 import { callAI } from '../../utils/aiClient';
 import useResumeStore from '../../store/useResumeStore';
+import { parseResumeFile, SUPPORTED_FILE_TYPES } from '../../utils/fileParser';
 
 /* ─── STEP CONSTANTS ─── */
 const STEP_INPUT = 'input';
 const STEP_LOADING = 'loading';
 const STEP_RESULTS = 'results';
+
+const TabButton = ({ active, onClick, icon: Icon, label }) => (
+  <button
+    onClick={onClick}
+    className={`flex-none md:flex-1 flex items-center justify-center gap-2 py-3.5 px-4 text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap cursor-pointer ${
+      active
+        ? 'border-[#58828B] text-[#1A1C1E] bg-[#EEF3F4]/60'
+        : 'border-transparent text-[#5A6068] hover:text-[#1A1C1E] hover:bg-[#F4F6F7]'
+    }`}
+  >
+    <Icon className={`w-3.5 h-3.5 md:w-4 md:h-4 ${active ? 'text-[#58828B]' : ''}`} />
+    {label}
+  </button>
+);
 
 const ATSDiagnostics = () => {
   // Flow state
@@ -80,38 +95,12 @@ const ATSDiagnostics = () => {
     if (!file) return;
     setUploadFileName(file.name);
 
-    if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
-      const text = await file.text();
+    try {
+      const text = await parseResumeFile(file);
       setUploadedResumeText(text);
-    } else if (file.type === 'application/pdf') {
-      try {
-        const arrayBuffer = await file.arrayBuffer();
-        const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let fullText = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          fullText += content.items.map(item => item.str).join(' ') + '\n';
-        }
-        setUploadedResumeText(fullText);
-      } catch (err) {
-        setUploadedResumeText('');
-        alert('Failed to parse PDF: ' + err.message);
-      }
-    } else if (file.name.endsWith('.docx')) {
-      try {
-        const mammoth = await import('mammoth');
-        const arrayBuffer = await file.arrayBuffer();
-        const result = await mammoth.extractRawText({ arrayBuffer });
-        setUploadedResumeText(result.value);
-      } catch (err) {
-        setUploadedResumeText('');
-        alert('Failed to parse DOCX: ' + err.message);
-      }
-    } else {
-      alert('Please upload a .txt, .pdf, or .docx file.');
+    } catch (err) {
+      setUploadedResumeText('');
+      alert('Failed to parse file: ' + err.message);
     }
   };
 
@@ -190,7 +179,7 @@ ${activeResumeText}`;
           .replace(/```$/g, '')
           .trim();
         parsed = JSON.parse(cleanResult);
-      } catch (parseErr) {
+      } catch {
         parsed = {
           overallScore: kwDiag.score,
           verdict: kwDiag.score >= 80 ? 'Good' : kwDiag.score >= 60 ? 'Needs Improvement' : 'Poor',
@@ -224,7 +213,7 @@ ${activeResumeText}`;
       await new Promise(r => setTimeout(r, 400));
       setStep(STEP_RESULTS);
       setResultTab('overview');
-    } catch (err) {
+    } catch {
       const fallbackAnalysis = {
         overallScore: kwDiag.score,
         verdict: kwDiag.score >= 80 ? 'Good' : kwDiag.score >= 60 ? 'Needs Improvement' : 'Poor',
@@ -339,31 +328,20 @@ Please improve this resume to better pass ATS systems for the target role. Incor
 
   const circumference = 2 * Math.PI * 64;
 
-  const TabButton = ({ id, icon: Icon, label }) => (
-    <button
-      onClick={() => setResultTab(id)}
-      className={`flex-none md:flex-1 flex items-center justify-center gap-2 py-3 px-4 text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all border-b-2 whitespace-nowrap ${
-        resultTab === id 
-          ? 'border-zinc-900 text-zinc-900 bg-zinc-50' 
-          : 'border-transparent text-zinc-400 hover:text-zinc-600 hover:bg-zinc-50/50'
-      }`}
-    >
-      <Icon className="w-3.5 h-3.5 md:w-4 md:h-4" />
-      {label}
-    </button>
-  );
-
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-4xl mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">ATS Diagnostics</h2>
-          <p className="text-zinc-500 text-xs md:text-sm">Deep AI-powered resume parsing and analysis against ATS constraints.</p>
+          <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+            Compatibility &amp; Keyword Audit
+          </span>
+          <h2 className="font-display-tight text-3xl md:text-4xl uppercase tracking-tight text-[#1A1C1E] mb-2">ATS Diagnostics</h2>
+          <p className="text-[#5A6068] text-xs md:text-sm">Deep AI-powered resume parsing and analysis against ATS constraints.</p>
         </div>
         {step !== STEP_INPUT && (
-          <button onClick={resetAnalysis} className="flex items-center gap-2 text-xs font-bold text-zinc-600 hover:text-black bg-white border border-zinc-200 shadow-sm px-4 py-2 rounded-lg transition-all w-full sm:w-auto justify-center">
-            <RotateCcw className="w-3.5 h-3.5" />
+          <button onClick={resetAnalysis} className="flex items-center gap-2 text-xs font-bold text-[#1A1C1E] bg-white border border-[#E8ECEF] hover:bg-[#F4F6F7] shadow-xs px-4 py-2.5 rounded-full transition-all w-full sm:w-auto justify-center cursor-pointer">
+            <RotateCcw className="w-3.5 h-3.5 text-[#58828B]" />
             New Analysis
           </button>
         )}
@@ -372,73 +350,73 @@ Please improve this resume to better pass ATS systems for the target role. Incor
       {/* ═══════════════ STEP 1: INPUT ═══════════════ */}
       {step === STEP_INPUT && (
         <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+          <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
-                <Briefcase className="w-5 h-5 text-zinc-900" />
+              <div className="w-10 h-10 rounded-xl bg-[#EEF3F4] flex items-center justify-center shrink-0">
+                <Briefcase className="w-5 h-5 text-[#58828B]" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Target Role <span className="text-zinc-400">*</span></h3>
-                <p className="text-[10px] md:text-[11px] text-zinc-500">What position are you applying for?</p>
+                <h3 className="font-bold tracking-tight text-[#1A1C1E] text-sm md:text-base">Target Role <span className="text-[#D58577]">*</span></h3>
+                <p className="text-[10px] md:text-[11px] text-[#5A6068]">What position are you applying for?</p>
               </div>
             </div>
             <input
               type="text"
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-zinc-900 focus:ring-4 focus:ring-zinc-100"
+              className="w-full bg-[#F4F6F7] border border-transparent rounded-xl px-4 py-3 text-sm text-[#1A1C1E] transition-all outline-none focus:bg-white focus:border-[#58828B] focus:ring-3 focus:ring-[#58828B]/15"
               placeholder="e.g., Senior Frontend Developer, Data Scientist..."
               value={role}
               onChange={e => setRole(e.target.value)}
             />
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+          <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
-                <Target className="w-5 h-5 text-zinc-900" />
+              <div className="w-10 h-10 rounded-xl bg-[#FBF2F4] flex items-center justify-center shrink-0">
+                <Target className="w-5 h-5 text-[#D58577]" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Job Description <span className="text-zinc-400 text-xs md:text-sm font-normal">(Optional)</span></h3>
-                <p className="text-[10px] md:text-[11px] text-zinc-500">Paste the full JD for deep, granular keyword matching</p>
+                <h3 className="font-bold tracking-tight text-[#1A1C1E] text-sm md:text-base">Job Description <span className="text-[#5A6068] text-xs md:text-sm font-normal">(Optional)</span></h3>
+                <p className="text-[10px] md:text-[11px] text-[#5A6068]">Paste the full JD for deep, granular keyword matching</p>
               </div>
             </div>
             <textarea
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-zinc-900 focus:ring-4 focus:ring-zinc-100 h-36 resize-none leading-relaxed"
+              className="w-full bg-[#F4F6F7] border border-transparent rounded-xl px-4 py-3 text-sm text-[#1A1C1E] transition-all outline-none focus:bg-white focus:border-[#58828B] focus:ring-3 focus:ring-[#58828B]/15 h-36 resize-none leading-relaxed"
               placeholder="Paste the complete job description here..."
               value={jdText}
               onChange={e => setJdText(e.target.value)}
             />
           </div>
 
-          <div className="bg-white rounded-2xl border border-zinc-200 p-5 md:p-8 shadow-sm">
+          <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
-              <div className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center shrink-0">
-                <FileText className="w-5 h-5 text-zinc-900" />
+              <div className="w-10 h-10 rounded-xl bg-[#EEF3F4] flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5 text-[#58828B]" />
               </div>
               <div>
-                <h3 className="font-black tracking-tight text-zinc-900 text-sm md:text-base">Select Resume</h3>
-                <p className="text-[10px] md:text-[11px] text-zinc-500">Choose which resume to deeply analyze</p>
+                <h3 className="font-bold tracking-tight text-[#1A1C1E] text-sm md:text-base">Select Resume</h3>
+                <p className="text-[10px] md:text-[11px] text-[#5A6068]">Choose which resume to deeply analyze</p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 onClick={() => setResumeSource('current')}
-                className={`flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all ${
+                className={`flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all cursor-pointer ${
                   resumeSource === 'current'
-                    ? 'border-zinc-900 bg-zinc-50'
-                    : 'border-zinc-200 hover:border-zinc-300'
+                    ? 'border-[#58828B] bg-[#EEF3F4]/60'
+                    : 'border-[#E8ECEF] hover:border-[#CBD2D6]'
                 }`}
               >
                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
-                  resumeSource === 'current' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-500'
+                  resumeSource === 'current' ? 'bg-[#1A1C1E] text-white' : 'bg-[#F4F6F7] text-[#5A6068]'
                 }`}>
                   <FileText className="w-7 h-7" />
                 </div>
                 <div className="text-center">
-                  <p className="font-bold text-sm text-zinc-900">Use Current Resume</p>
-                  <p className="text-[10px] text-zinc-500 mt-1">From your editor</p>
+                  <p className="font-bold text-sm text-[#1A1C1E]">Use Current Resume</p>
+                  <p className="text-[10px] text-[#5A6068] mt-1">From your editor</p>
                 </div>
-                {resumeSource === 'current' && <CheckCircle className="w-5 h-5 text-zinc-900" />}
+                {resumeSource === 'current' && <CheckCircle className="w-5 h-5 text-[#58828B]" />}
               </button>
 
               <button
@@ -446,31 +424,31 @@ Please improve this resume to better pass ATS systems for the target role. Incor
                   setResumeSource('upload');
                   if (!uploadedResumeText) fileInputRef.current?.click();
                 }}
-                className={`flex flex-col items-center gap-3 p-6 rounded-xl border-2 transition-all ${
+                className={`flex flex-col items-center gap-3 p-6 rounded-2xl border-2 transition-all cursor-pointer ${
                   resumeSource === 'upload'
-                    ? 'border-zinc-900 bg-zinc-50'
-                    : 'border-zinc-200 hover:border-zinc-300'
+                    ? 'border-[#58828B] bg-[#EEF3F4]/60'
+                    : 'border-[#E8ECEF] hover:border-[#CBD2D6]'
                 }`}
               >
                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
-                  resumeSource === 'upload' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-500'
+                  resumeSource === 'upload' ? 'bg-[#1A1C1E] text-white' : 'bg-[#F4F6F7] text-[#5A6068]'
                 }`}>
                   <Upload className="w-7 h-7" />
                 </div>
                 <div className="text-center">
-                  <p className="font-bold text-sm text-zinc-900">Upload Resume</p>
-                  <p className="text-[10px] text-zinc-500 mt-1">
+                  <p className="font-bold text-sm text-[#1A1C1E]">Upload Resume</p>
+                  <p className="text-[10px] text-[#5A6068] mt-1">
                     {uploadFileName ? uploadFileName : 'PDF, DOCX, or TXT'}
                   </p>
                 </div>
-                {resumeSource === 'upload' && uploadedResumeText && <CheckCircle className="w-5 h-5 text-zinc-900" />}
+                {resumeSource === 'upload' && uploadedResumeText && <CheckCircle className="w-5 h-5 text-[#58828B]" />}
               </button>
             </div>
 
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.docx,.txt"
+              accept={SUPPORTED_FILE_TYPES}
               onChange={handleFileUpload}
               className="hidden"
             />
@@ -494,9 +472,9 @@ Please improve this resume to better pass ATS systems for the target role. Incor
           <button
             onClick={handleRunAnalysis}
             disabled={!role.trim() || (resumeSource === 'upload' && !uploadedResumeText.trim())}
-            className="w-full py-4 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest hover:bg-black transition-all disabled:opacity-40 flex items-center justify-center gap-3"
+            className="w-full py-4 rounded-full bg-[#1A1C1E] hover:bg-[#58828B] text-white font-bold text-xs uppercase tracking-widest transition-all disabled:opacity-40 flex items-center justify-center gap-3 cursor-pointer"
           >
-            <Shield className="w-5 h-5" />
+            <Shield className="w-4 h-4" />
             Run Deep ATS Analysis
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -505,24 +483,24 @@ Please improve this resume to better pass ATS systems for the target role. Incor
 
       {/* ═══════════════ STEP 2: LOADING ═══════════════ */}
       {step === STEP_LOADING && (
-        <div className="bg-white rounded-2xl border border-zinc-200 p-12 shadow-sm">
+        <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-12 shadow-xs">
           <div className="flex flex-col items-center gap-8">
             <div className="relative">
-              <div className="w-28 h-28 rounded-full bg-zinc-900 flex items-center justify-center shadow-lg">
+              <div className="w-28 h-28 rounded-full bg-[#58828B] flex items-center justify-center shadow-lg">
                 <Brain className="w-12 h-12 text-white" />
               </div>
-              <div className="absolute -inset-4 border-4 border-zinc-200 rounded-full animate-spin" style={{ borderTopColor: 'black', animationDuration: '2s' }} />
+              <div className="absolute -inset-4 border-4 border-[#EEF3F4] rounded-full animate-spin" style={{ borderTopColor: '#1A1C1E', animationDuration: '2s' }} />
             </div>
 
             <div className="text-center space-y-2">
-              <h3 className="text-xl font-black tracking-tight text-zinc-900">Analyzing Resume</h3>
-              <p className="text-sm text-zinc-500 font-medium">{loadingMessage}</p>
+              <h3 className="font-display-tight text-2xl uppercase tracking-tight text-[#1A1C1E]">Analyzing Resume</h3>
+              <p className="text-sm text-[#5A6068] font-medium">{loadingMessage}</p>
             </div>
 
             <div className="w-full max-w-md">
-              <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
+              <div className="h-2 bg-[#F4F6F7] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-zinc-900 rounded-full transition-all duration-500 ease-out"
+                  className="h-full bg-[#58828B] rounded-full transition-all duration-500 ease-out"
                   style={{ width: `${loadingProgress}%` }}
                 />
               </div>
@@ -539,10 +517,10 @@ Please improve this resume to better pass ATS systems for the target role. Incor
           <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm overflow-hidden">
             {/* Tabs */}
             <div className="flex border-b border-zinc-200 bg-white overflow-x-auto scrollbar-hide">
-              <TabButton id="overview" icon={BarChart3} label="Overview" />
-              <TabButton id="deep_dive" icon={TextSearch} label="Deep Dive" />
-              <TabButton id="keywords" icon={Key} label="Keywords" />
-              <TabButton id="actions" icon={LayoutList} label="Action Plan" />
+              <TabButton active={resultTab === 'overview'} onClick={() => setResultTab('overview')} icon={BarChart3} label="Overview" />
+              <TabButton active={resultTab === 'deep_dive'} onClick={() => setResultTab('deep_dive')} icon={TextSearch} label="Deep Dive" />
+              <TabButton active={resultTab === 'keywords'} onClick={() => setResultTab('keywords')} icon={Key} label="Keywords" />
+              <TabButton active={resultTab === 'actions'} onClick={() => setResultTab('actions')} icon={LayoutList} label="Action Plan" />
             </div>
 
             {/* Tab Contents */}

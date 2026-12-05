@@ -1,108 +1,47 @@
 // src/utils/aiClient.js
-// Central AI client – tries Groq first (browser-friendly), then Gemini fallback.
-// NVIDIA's API blocks browser requests (CORS), so we skip it from the browser.
-// Keys come from environment variables via constants – nothing is hard-coded.
+// Central AI client - calls the server-side /api/ai proxy so API keys stay off the client bundle.
 
-import { apiKey, GROQ_API_KEYS, GROQ_ENDPOINT } from '../constants';
+import useAdminStore from '../store/useAdminStore';
+
+const DEFAULT_MODEL = 'nvidia/nemotron-3.5-bolt-e4b';
+const RETIRED_MODELS = new Set(['meta/llama-3.1-70b-instruct']);
 
 /**
- * Try each Groq key once with the given prompt.
- * Returns the response text on success, or null if all keys fail.
+ * Main entry point – call AI with a prompt via /api/ai proxy.
  */
-async function tryGroq(prompt, systemInstruction) {
+export async function callAI(prompt, systemInstruction = '') {
+  const aiConfig = useAdminStore.getState().config.ai;
+  const configuredModel = aiConfig?.model;
+  const activeModel =
+    configuredModel && !RETIRED_MODELS.has(configuredModel) ? configuredModel : DEFAULT_MODEL;
+
   const messages = [];
   if (systemInstruction) {
     messages.push({ role: 'system', content: systemInstruction });
   }
   messages.push({ role: 'user', content: prompt });
 
-  for (let i = 0; i < GROQ_API_KEYS.length; i++) {
-    const key = GROQ_API_KEYS[i];
-    try {
-      const resp = await fetch(GROQ_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${key}`,
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          messages,
-          temperature: 0.7,
-          max_tokens: 4096,
-        }),
-      });
+  const resp = await fetch('/api/ai', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: activeModel,
+      messages,
+      temperature: aiConfig?.temperature ?? 0.2,
+      max_tokens: aiConfig?.maxTokens ?? 4096,
+    }),
+  });
 
-      if (resp.ok) {
-        const data = await resp.json();
-        const text = data.choices?.[0]?.message?.content;
-        if (text) return text;
-      }
-
-      // 429 = rate-limited → try next key
-      // Other errors → also try next key (don't crash)
-      console.warn(`Groq key ${i + 1} failed (status ${resp.status}), trying next…`);
-    } catch (err) {
-      // Network / CORS error → try next key
-      console.warn(`Groq key ${i + 1} network error: ${err.message}`);
+  if (resp.ok) {
+    const data = await resp.json();
+    if (data.text) {
+      useAdminStore.getState().recordEvent('aiCalls', `AI call succeeded (${data.model || activeModel})`);
+      return data.text;
     }
   }
 
-  return null; // all keys exhausted
-}
-
-/**
- * Try Gemini as the final fallback.
- */
-async function tryGemini(prompt, systemInstruction) {
-  if (!apiKey) return null;
-
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-  };
-  if (systemInstruction) {
-    payload.systemInstruction = { parts: [{ text: systemInstruction }] };
-  }
-
-  try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }
-    );
-
-    if (!resp.ok) {
-      console.warn(`Gemini failed (status ${resp.status})`);
-      return null;
-    }
-
-    const result = await resp.json();
-    return result.candidates?.[0]?.content?.parts?.[0]?.text || null;
-  } catch (err) {
-    console.warn(`Gemini network error: ${err.message}`);
-    return null;
-  }
-}
-
-/**
- * Main entry point – call AI with a prompt.
- * Provider priority: Groq → Gemini.
- * Each provider tries all available keys before moving on.
- */
-export async function callAI(prompt, systemInstruction = '') {
-  // 1. Try Groq (OpenAI-compatible, supports CORS)
-  const groqResult = await tryGroq(prompt, systemInstruction);
-  if (groqResult) return groqResult;
-
-  // 2. Try Gemini (Google, supports CORS)
-  const geminiResult = await tryGemini(prompt, systemInstruction);
-  if (geminiResult) return geminiResult;
-
-  // 3. All providers failed
+  const errBody = await resp.json().catch(() => ({}));
   throw new Error(
-    'All AI providers failed. Please check your API keys in the .env file and try again.'
+    errBody.error || 'AI service unavailable. Please check your NVIDIA API key in .env and restart the server.'
   );
 }

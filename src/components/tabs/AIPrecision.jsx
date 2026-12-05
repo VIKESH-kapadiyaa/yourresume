@@ -1,5 +1,5 @@
-import React, { useState, useRef, useMemo, useCallback } from 'react';
-import { Sparkles, Copy, Terminal, Maximize2 } from 'lucide-react';
+import { useState, useRef, useMemo, useCallback } from 'react';
+import { Sparkles, Copy, Terminal, Maximize2, Wand2, Pencil, Check, Loader2 } from 'lucide-react';
 import { callAI } from '../../utils/aiClient';
 import { parseLaTeX } from '../../utils/latexParser';
 import useResumeStore from '../../store/useResumeStore';
@@ -115,7 +115,7 @@ ${summary || 'Enter your executive summary here...'}
 `;
   if (education && education.length > 0) {
     education.forEach((edu) => {
-      code += `\\resumeSubheading{${edu.school || ''}}{Noida, UP}{${edu.degree || ''}}{${edu.year || edu.dates || ''}}\n`;
+      code += `\\resumeSubheading{${edu.school || ''}}{${edu.grade || ''}}{${edu.degree || ''}}{${edu.year || edu.dates || ''}}\n`;
     });
   } else {
     code += `% Add education entries here\n\n`;
@@ -146,7 +146,6 @@ ${skillsText}
 
 const AIPrecision = () => {
   const [error, setError] = useState('');
-  const [subTab, setSubTab] = useState('input');
   const [messyInput, setMessyInput] = useState('');
   const [latexCode, setLatexCode] = useState('');
   const [latexLoading, setLatexLoading] = useState(false);
@@ -154,6 +153,80 @@ const AIPrecision = () => {
 
   const setResumeData = useResumeStore(s => s.setResumeData);
   const resumeData = useResumeStore(s => s.resumeData);
+  const setActiveTab = useResumeStore(s => s.setActiveTab);
+
+  // AI Resume Copilot state
+  const [targetRole, setTargetRole] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotError, setCopilotError] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [manualDraft, setManualDraft] = useState('');
+  const [appliedIds, setAppliedIds] = useState([]);
+
+  async function handleGenerateSuggestions() {
+    setCopilotLoading(true);
+    setCopilotError('');
+    setAppliedIds([]);
+    try {
+      const compactResume = {
+        role: resumeData.personalInfo?.role || '',
+        summary: resumeData.summary || '',
+        experience: (resumeData.experience || []).map((e, i) => ({ index: i, role: e.role, company: e.company, bullets: e.bullets })),
+        projects: (resumeData.projects || []).map((p, i) => ({ index: i, name: p.name, bullets: p.bullets })),
+        skills: resumeData.skills || {},
+      };
+      const prompt = `Target Role: ${targetRole || 'Software / AI / General Tech'}\nResume JSON:\n${JSON.stringify(compactResume)}`;
+      const sysPrompt = `You are an elite ATS & executive resume coach. Analyze the resume JSON and return 4 to 6 high-impact, concrete improvements as a JSON array ONLY (no markdown fences).
+Each item MUST follow this exact schema:
+{
+  "id": "s1",
+  "category": "summary" | "experience" | "projects",
+  "targetIndex": 0,
+  "bulletIndex": 0,
+  "title": "Short 4-6 word improvement title",
+  "reason": "1 sentence explaining why this boosts ATS score or recruiter impact",
+  "before": "Exact original text (or '(empty)' if missing summary)",
+  "after": "Rewritten high-impact text with strong action verbs and realistic metrics"
+}`;
+      const raw = await callAI(prompt, sysPrompt);
+      const clean = raw.replace(/^```json\n?/i, '').replace(/^```\n?/i, '').replace(/```$/g, '').trim();
+      const parsed = JSON.parse(clean);
+      setSuggestions(Array.isArray(parsed) ? parsed : []);
+    } catch (err) {
+      setCopilotError(err.message || 'Could not generate suggestions. Check your API key in .env.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  }
+
+  function applySuggestionText(sug, newText) {
+    const updated = { ...resumeData };
+    if (sug.category === 'summary') {
+      updated.summary = newText;
+    } else if (sug.category === 'experience' && Array.isArray(updated.experience)) {
+      const idx = sug.targetIndex ?? 0;
+      const bIdx = sug.bulletIndex ?? 0;
+      updated.experience = updated.experience.map((exp, i) => {
+        if (i !== idx) return exp;
+        const bullets = [...(exp.bullets || [])];
+        bullets[bIdx] = newText;
+        return { ...exp, bullets };
+      });
+    } else if (sug.category === 'projects' && Array.isArray(updated.projects)) {
+      const idx = sug.targetIndex ?? 0;
+      const bIdx = sug.bulletIndex ?? 0;
+      updated.projects = updated.projects.map((proj, i) => {
+        if (i !== idx) return proj;
+        const bullets = [...(proj.bullets || [])];
+        bullets[bIdx] = newText;
+        return { ...proj, bullets };
+      });
+    }
+    setResumeData(updated);
+    setAppliedIds((prev) => (prev.includes(sug.id) ? prev : [...prev, sug.id]));
+    setEditingId(null);
+  }
 
   const lineNumbersRef = useRef(null);
   const textareaRef = useRef(null);
@@ -204,7 +277,6 @@ CRITICAL RULES:
         .trim();
 
       setLatexCode(cleanResult);
-      setSubTab('editor');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -212,12 +284,12 @@ CRITICAL RULES:
     }
   }
 
-  function handleCompileApply() {
+  function handleSyncApply() {
     try {
       setError('');
       const parsedData = parseLaTeX(latexCode);
       setResumeData(parsedData);
-      alert('LaTeX compiled successfully and applied to Live Preview!');
+      alert('LaTeX parsed successfully and synced to the Master Content Editor!');
     } catch (err) {
       setError(`Compilation Error: ${err.message}`);
     }
@@ -250,20 +322,192 @@ CRITICAL RULES:
     <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500">
       {/* Page Header */}
       <div>
-        <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">AI LaTeX Suite</h2>
-        <p className="text-zinc-400 text-sm">Convert rough notes into beautiful LaTeX resume documents, and edit code manually with real-time compilation.</p>
+        <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+          AI Copilot &amp; Code Studio
+        </span>
+        <h2 className="font-display-tight text-3xl md:text-4xl uppercase tracking-tight text-[#1A1C1E] mb-2">AI Resume Copilot</h2>
+        <p className="text-[#5A6068] text-sm">Get tailored AI suggestions you can apply in 1 click or edit manually, plus full LaTeX generation.</p>
+      </div>
+
+      {/* AI Resume Copilot (Auto-Apply or Manual Edit) */}
+      <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EEF3F4] flex items-center justify-center shrink-0">
+              <Wand2 className="w-5 h-5 text-[#58828B]" />
+            </div>
+            <div>
+              <h3 className="font-bold text-base md:text-lg tracking-tight text-[#1A1C1E]">AI Suggestions</h3>
+              <p className="text-[11px] text-[#5A6068]">Analyze your resume and apply improvements automatically or customize them manually.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('master')}
+            className="text-xs font-bold text-[#58828B] hover:underline self-start sm:self-center cursor-pointer"
+          >
+            Open Master Editor →
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={targetRole}
+            onChange={(e) => setTargetRole(e.target.value)}
+            placeholder="Optional target role (e.g. Full-Stack Engineer, AI Intern)..."
+            className="flex-1 px-4 py-2.5 text-xs bg-[#F8FAFB] border border-[#E8ECEF] rounded-xl focus:outline-none focus:border-[#58828B]"
+          />
+          <button
+            type="button"
+            onClick={handleGenerateSuggestions}
+            disabled={copilotLoading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#1A1C1E] hover:bg-black text-white text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            {copilotLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-[#F4C7CE]" />}
+            {copilotLoading ? 'Analyzing Resume...' : 'Get AI Suggestions'}
+          </button>
+        </div>
+
+        {copilotError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            {copilotError}
+          </div>
+        )}
+
+        {suggestions.length > 0 && (
+          <div className="space-y-3">
+            {suggestions.map((sug) => {
+              const isApplied = appliedIds.includes(sug.id);
+              const isEditing = editingId === sug.id;
+              return (
+                <div key={sug.id} className="p-4 rounded-2xl border border-[#E8ECEF] bg-[#FAFBFD] space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="inline-block text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#EEF3F4] text-[#58828B] mr-2">
+                        {sug.category}
+                      </span>
+                      <span className="text-xs font-bold text-[#1A1C1E]">{sug.title}</span>
+                      <p className="text-[11px] text-[#5A6068] mt-1">{sug.reason}</p>
+                    </div>
+                    {isApplied && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 shrink-0">
+                        <Check className="w-3 h-3" /> Applied
+                      </span>
+                    )}
+                  </div>
+
+                  {sug.before && sug.before !== '(empty)' && (
+                    <div className="text-[11px] text-zinc-500 bg-white p-2.5 rounded-lg border border-zinc-100 line-through">
+                      {sug.before}
+                    </div>
+                  )}
+
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={3}
+                        value={manualDraft}
+                        onChange={(e) => setManualDraft(e.target.value)}
+                        className="w-full p-2.5 text-xs bg-white border border-[#58828B] rounded-xl focus:outline-none"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => applySuggestionText(sug, manualDraft)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#58828B] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          Save &amp; Apply
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="px-3.5 py-1.5 rounded-lg bg-zinc-200 text-zinc-700 text-[11px] font-bold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-xs text-[#1A1C1E] bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200/60 font-medium">
+                        {sug.after}
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => applySuggestionText(sug, sug.after)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1A1C1E] hover:bg-black text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          <Wand2 className="w-3 h-3" /> {isApplied ? 'Re-Apply Automatically' : 'Auto-Apply'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(sug.id);
+                            setManualDraft(sug.after || '');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white border border-[#E8ECEF] hover:border-[#58828B] text-[#1A1C1E] text-[11px] font-bold cursor-pointer"
+                        >
+                          <Pencil className="w-3 h-3" /> Edit Manually
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Separate AI Prompt Section */}
+      <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#EEF3F4] flex items-center justify-center shrink-0">
+            <Sparkles className="w-5 h-5 text-[#58828B]" />
+          </div>
+          <div>
+            <h3 className="font-bold text-base md:text-lg tracking-tight text-[#1A1C1E]">AI Prompt</h3>
+            <p className="text-[10px] md:text-[11px] text-[#5A6068]">Paste rough notes or resume text and generate clean LaTeX code in one click</p>
+          </div>
+        </div>
+
+        <textarea
+          className="w-full bg-[#F4F6F7] border border-transparent rounded-2xl px-4 py-3.5 text-sm text-[#1A1C1E] transition-all outline-none focus:bg-white focus:border-[#58828B] focus:ring-3 focus:ring-[#58828B]/15 h-36 md:h-44 resize-none leading-relaxed"
+          placeholder="Paste your raw, messy resume details here... AI will generate flawless LaTeX..."
+          value={messyInput}
+          onChange={e => setMessyInput(e.target.value)}
+        />
+        <button
+          onClick={handleGenerateLaTeX}
+          disabled={latexLoading || !messyInput.trim()}
+          className="w-full py-3.5 rounded-full bg-[#1A1C1E] hover:bg-[#58828B] text-white font-bold text-xs uppercase tracking-widest transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+        >
+          {latexLoading ? (
+            <>
+              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              Generating...
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              Generate LaTeX Code
+            </>
+          )}
+        </button>
       </div>
 
       {/* AI LaTeX Editor workspace */}
-      <div className="bg-white rounded-2xl border border-zinc-200 p-4 md:p-8 shadow-sm">
+      <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs">
         {/* Header */}
         <div className="flex items-center gap-3 mb-4">
-          <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-violet-50 flex items-center justify-center shrink-0">
-            <Terminal className="w-4 h-4 md:w-5 md:h-5 text-violet-600" />
+          <div className="w-10 h-10 rounded-xl bg-[#EEF3F4] flex items-center justify-center shrink-0">
+            <Terminal className="w-5 h-5 text-[#58828B]" />
           </div>
           <div>
-            <h3 className="font-black text-base md:text-lg tracking-tight">AI LaTeX Editor</h3>
-            <p className="text-[10px] md:text-[11px] text-zinc-400">Generate or edit LaTeX with real-time compilation</p>
+            <h3 className="font-bold text-base md:text-lg tracking-tight text-[#1A1C1E]">AI LaTeX Editor</h3>
+            <p className="text-[10px] md:text-[11px] text-[#5A6068]">Export LaTeX source code, or sync edits back to the form (PDF generation uses React engine)</p>
           </div>
         </div>
 
@@ -277,132 +521,81 @@ CRITICAL RULES:
               }
               setShowModal(true);
             }}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 md:gap-2 text-xs font-bold text-violet-600 hover:text-violet-800 bg-violet-50 border border-violet-200 px-2.5 md:px-3 py-1.5 rounded-lg transition-all hover:bg-violet-100"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 md:gap-2 text-xs font-bold text-[#1A1C1E] bg-[#EEF3F4] hover:bg-[#DCE6E8] px-4 py-2 rounded-full transition-all cursor-pointer"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <Maximize2 className="w-3.5 h-3.5 text-[#58828B]" />
             <span className="hidden sm:inline">Fullscreen</span> Editor
           </button>
           {/* Load current resume button */}
           <button
             onClick={() => {
               setLatexCode(convertToLaTeX(resumeData));
-              setSubTab('editor');
             }}
-            className="flex-1 sm:flex-none text-xs font-bold text-zinc-500 hover:text-zinc-900 bg-zinc-50 border border-zinc-200 px-2.5 md:px-3 py-1.5 rounded-lg transition-all text-center"
+            className="flex-1 sm:flex-none text-xs font-bold text-[#5A6068] hover:text-[#1A1C1E] bg-[#F4F6F7] hover:bg-[#E8ECEF] px-4 py-2 rounded-full transition-all text-center cursor-pointer"
           >
             Load Resume
           </button>
         </div>
 
-        {/* Sub-Tabs: Messy Input vs Raw LaTeX */}
-        <div className="flex gap-2 mb-6 border-b border-zinc-100 pb-3">
-          <button
-            onClick={() => setSubTab('input')}
-            className={`px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              subTab === 'input' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
-            }`}
-          >
-            AI Prompt
-          </button>
-          <button
-            onClick={() => setSubTab('editor')}
-            className={`px-3 md:px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              subTab === 'editor' ? 'bg-zinc-100 text-zinc-900' : 'text-zinc-400 hover:text-zinc-600'
-            }`}
-          >
-            LaTeX Editor {latexCode ? '✓' : ''}
-          </button>
-        </div>
-
-        {subTab === 'input' && (
-          <div className="space-y-4">
-            <textarea
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-3 text-sm transition-all outline-none focus:border-violet-400 focus:ring-4 focus:ring-violet-50 hover:border-zinc-300 h-40 md:h-48 resize-none leading-relaxed"
-              placeholder="Paste your raw, messy resume details here... AI will generate flawless LaTeX..."
-              value={messyInput}
-              onChange={e => setMessyInput(e.target.value)}
-            />
-            <button
-              onClick={handleGenerateLaTeX}
-              disabled={latexLoading || !messyInput.trim()}
-              className="w-full py-3 md:py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg shadow-zinc-200 hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        <div className="space-y-4">
+          {/* Syntax-Highlighted Code Editor */}
+          <div className="flex bg-[#09090b] rounded-xl border border-zinc-800 font-mono text-[12px] md:text-[13px] relative shadow-inner overflow-hidden h-[350px] md:h-[550px]">
+            {/* Line Numbers */}
+            <div
+              ref={lineNumbersRef}
+              className="text-zinc-600 text-right select-none font-mono text-[12px] md:text-[13px] leading-[22px] border-r border-zinc-800 overflow-hidden shrink-0 py-4"
+              style={{ width: '40px', paddingRight: '6px' }}
             >
-              {latexLoading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-4 h-4" />
-                  Generate LaTeX Code
-                </>
-              )}
+              {Array.from({ length: lineCount }, (_, i) => (
+                <div key={i} className="h-[22px]">{i + 1}</div>
+              ))}
+            </div>
+
+            {/* Editor Area */}
+            <div className="flex-1 relative overflow-hidden">
+              {/* Syntax highlight underlay */}
+              <pre
+                ref={highlightRef}
+                className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 overflow-auto whitespace-pre pointer-events-none"
+                style={{ color: '#e4e4e7', tabSize: 2 }}
+                aria-hidden="true"
+                dangerouslySetInnerHTML={{ __html: highlightedHTML + '\n' }}
+              />
+
+              {/* Transparent textarea on top */}
+              <textarea
+                ref={textareaRef}
+                className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 w-full h-full bg-transparent text-transparent caret-violet-400 outline-none resize-none overflow-auto whitespace-pre"
+                style={{ tabSize: 2, caretColor: '#a78bfa' }}
+                value={latexCode}
+                onChange={(e) => setLatexCode(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onScroll={handleScroll}
+                placeholder="% Type or paste LaTeX code here... \begin{document} ..."
+                spellCheck="false"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <button
+              onClick={handleSyncApply}
+              disabled={!latexCode.trim()}
+              className="flex-1 py-3 md:py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2"
+            >
+              <Sparkles className="w-4 h-4" />
+              Sync to Editor
+            </button>
+            <button
+              onClick={() => copyToClipboard(latexCode)}
+              disabled={!latexCode}
+              className="px-5 py-3 md:py-3.5 bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-zinc-50 transition-all flex items-center justify-center gap-2"
+            >
+              <Copy className="w-4 h-4" />
+              Copy
             </button>
           </div>
-        )}
-
-        {subTab === 'editor' && (
-          <div className="space-y-4">
-            {/* Syntax-Highlighted Code Editor */}
-            <div className="flex bg-[#09090b] rounded-xl border border-zinc-800 font-mono text-[12px] md:text-[13px] relative shadow-inner overflow-hidden h-[350px] md:h-[550px]">
-              {/* Line Numbers */}
-              <div
-                ref={lineNumbersRef}
-                className="text-zinc-600 text-right select-none font-mono text-[12px] md:text-[13px] leading-[22px] border-r border-zinc-800 overflow-hidden shrink-0 py-4"
-                style={{ width: '40px', paddingRight: '6px' }}
-              >
-                {Array.from({ length: lineCount }, (_, i) => (
-                  <div key={i} className="h-[22px]">{i + 1}</div>
-                ))}
-              </div>
-
-              {/* Editor Area */}
-              <div className="flex-1 relative overflow-hidden">
-                {/* Syntax highlight underlay */}
-                <pre
-                  ref={highlightRef}
-                  className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 overflow-auto whitespace-pre pointer-events-none"
-                  style={{ color: '#e4e4e7', tabSize: 2 }}
-                  aria-hidden="true"
-                  dangerouslySetInnerHTML={{ __html: highlightedHTML + '\n' }}
-                />
-
-                {/* Transparent textarea on top */}
-                <textarea
-                  ref={textareaRef}
-                  className="absolute inset-0 font-mono text-[12px] md:text-[13px] leading-[22px] p-4 m-0 w-full h-full bg-transparent text-transparent caret-violet-400 outline-none resize-none overflow-auto whitespace-pre"
-                  style={{ tabSize: 2, caretColor: '#a78bfa' }}
-                  value={latexCode}
-                  onChange={(e) => setLatexCode(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  onScroll={handleScroll}
-                  placeholder="% Type or paste LaTeX code here... \begin{document} ..."
-                  spellCheck="false"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={handleCompileApply}
-                disabled={!latexCode.trim()}
-                className="flex-1 py-3 md:py-3.5 rounded-xl bg-zinc-900 text-white font-bold text-sm uppercase tracking-widest shadow-lg hover:bg-black transition-all active:scale-[0.98] disabled:opacity-40 flex items-center justify-center gap-2"
-              >
-                <Sparkles className="w-4 h-4" />
-                Compile & Apply
-              </button>
-              <button
-                onClick={() => copyToClipboard(latexCode)}
-                disabled={!latexCode}
-                className="px-5 py-3 md:py-3.5 bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-zinc-50 transition-all flex items-center justify-center gap-2"
-              >
-                <Copy className="w-4 h-4" />
-                Copy
-              </button>
-            </div>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Error display */}

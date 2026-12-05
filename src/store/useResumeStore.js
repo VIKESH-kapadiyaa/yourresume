@@ -2,62 +2,24 @@ import { create } from 'zustand';
 
 const INITIAL_DATA = {
   personalInfo: {
-    fullName: "Aanya Chaudhary",
-    role: "Full-Stack Developer & AI Researcher",
-    email: "aanya@example.com",
-    phone: "+91 98765 43210",
-    location: "Noida, UP",
-    linkedin: "linkedin.com/in/aanya",
-    github: "github.com/aanya",
-    website: "beyondcareer.online",
+    fullName: "",
+    role: "",
+    email: "",
+    phone: "",
+    location: "",
+    linkedin: "",
+    github: "",
+    website: "",
+    photo: "",
+    logo: "",
   },
-  education: [
-    {
-      id: 1,
-      year: "2024 - 2028",
-      degree: "B.Tech - Mathematics and Computer Science",
-      school: "IILM University, Greater Noida",
-      grade: "8.54 / 10",
-    }
-  ],
+  education: [],
   summary: "",
-  experience: [
-    {
-      id: 1,
-      company: "Beyond Career",
-      role: "Tech Lead",
-      dates: "Jul 2025 - Present",
-      bullets: [
-        "Architected beyondcareer.online on Next.js, Node.js, and Gemini API with personalised AI career roadmaps and skill gap analysis.",
-        "Engineered a RAG pipeline with FAISS vector search; achieved sub-2s LLM response times and 40% reduction in irrelevant results.",
-        "Led a 5-member team cutting deployment cycle time by 30% via Git, Docker, and CI/CD; shipped 3 major feature releases.",
-      ]
-    }
-  ],
-  projects: [
-    {
-      id: 1,
-      name: "NutriScan AI",
-      technologies: "Python, TensorFlow, EfficientNet-B3, Computer Vision, Deep Learning, Flask, Grad-CAM",
-      link: "",
-      bullets: [
-        "Designed a 7-class crop deficiency model (EfficientNet-B3 + dual-attention); 94.05% accuracy, 93.22% F1-Macro on 14,000+ images.",
-        "Integrated Grad-CAM XAI heatmaps for visual crop diagnosis; automated fertilizer prescriptions via Flask with real-time inference.",
-      ]
-    }
-  ],
-  skills: {
-    "Languages": "Python, JavaScript (ES6+), C++, SQL, HTML5, CSS3, Dart",
-    "Frameworks": "React.js, Next.js, Node.js, Express.js, Flutter, FastAPI, LangChain",
-    "AI and ML": "Machine Learning, Deep Learning, LLMs, RAG, FAISS, Computer Vision, NLP, Prompt Engineering",
-    "Databases": "PostgreSQL, MySQL, MongoDB, Firebase",
-    "Tools": "Git, Docker, CI/CD, Figma, Vercel, AWS, REST APIs, Linux, Postman",
-  },
-  achievements: [
-    "Serving as Vice President of Tech Spark (coding club), leading technical initiatives and student community growth.",
-    "Organised Tech Treasure Hunt (twice) and Prompt-a-thon at Ignite Tech Fest, coordinating 300+ participants across both events.",
-    "Represented university at inter-college tech events, showcasing AI/ML projects and fostering cross-campus collaboration.",
-  ],
+  experience: [],
+  projects: [],
+  skills: {},
+  achievements: [],
+  sectionOrder: ['summary', 'education', 'experience', 'projects', 'skills', 'achievements'],
 };
 
 const INITIAL_VISUAL = {
@@ -66,9 +28,15 @@ const INITIAL_VISUAL = {
   fontSize: 'base',
   lineHeight: 'relaxed',
   template: 'dense',
+  photoSize: 64,
+  photoShape: 'rounded',
+  photoPosition: 'right',
+  photoFocus: 'center',
+  photoZoom: 1,
+  shortLinks: true,
 };
 
-const useResumeStore = create((set, get) => ({
+const useResumeStore = create((set) => ({
   // Resume data
   resumeData: { ...INITIAL_DATA },
 
@@ -257,9 +225,15 @@ const useResumeStore = create((set, get) => ({
     }
   })),
 
-  // --- Smart Import: populate all fields from AI-parsed JSON ---
+  // --- Smart Import: populate all fields from parsed JSON ---
   importParsedResume: (parsed) => set((state) => {
     const d = state.resumeData;
+    const expCount = parsed.experience?.length || 0;
+    const projCount = parsed.projects?.length || 0;
+    const totalBullets =
+      (parsed.experience || []).reduce((acc, e) => acc + (e.bullets?.length || 0), 0) +
+      (parsed.projects || []).reduce((acc, p) => acc + (p.bullets?.length || 0), 0);
+
     return {
       resumeData: {
         personalInfo: { ...d.personalInfo, ...parsed.personalInfo },
@@ -271,7 +245,13 @@ const useResumeStore = create((set, get) => ({
           ? parsed.skills
           : d.skills,
         achievements: parsed.achievements?.length ? parsed.achievements : d.achievements,
-      }
+        sectionOrder: parsed.sectionOrder?.length ? parsed.sectionOrder : (d.sectionOrder || INITIAL_DATA.sectionOrder),
+      },
+      // Keep base density by default so 1-page resumes fill A4 cleanly
+      visual: {
+        ...state.visual,
+        fontSize: expCount + projCount >= 8 || totalBullets >= 16 ? 'compact' : (state.visual.fontSize || 'base'),
+      },
     };
   }),
 

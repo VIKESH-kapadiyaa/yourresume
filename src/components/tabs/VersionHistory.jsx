@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { History, Clock, RotateCcw, Trash2, Edit2, Maximize2, Check, ArrowLeft } from 'lucide-react';
 import useResumeStore from '../../store/useResumeStore';
 import ResumeOutput from '../resume/ResumeOutput';
@@ -93,12 +93,15 @@ const VersionHistory = () => {
     <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">Version History</h2>
-          <p className="text-zinc-400 text-sm">Save checkpoints of your resume before making major changes. Restore anytime.</p>
+          <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+            Checkpoints &amp; Restore
+          </span>
+          <h2 className="font-display-tight text-3xl md:text-4xl uppercase tracking-tight text-[#1A1C1E] mb-2">Version History</h2>
+          <p className="text-[#5A6068] text-sm">Save checkpoints of your resume before making major changes. Restore anytime.</p>
         </div>
         <button 
           onClick={() => saveVersion()}
-          className="w-full sm:w-auto px-5 py-3 bg-zinc-900 hover:bg-black text-white rounded-xl text-sm font-bold transition-colors shadow-lg shadow-zinc-200 flex items-center justify-center gap-2 active:scale-95"
+          className="w-full sm:w-auto px-6 py-3 bg-[#1A1C1E] hover:bg-[#58828B] text-white rounded-full text-xs font-bold uppercase tracking-wider transition-colors shadow-xs flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
         >
           <History className="w-4 h-4" /> Save Current Draft
         </button>
@@ -106,14 +109,14 @@ const VersionHistory = () => {
 
       <div className="space-y-3 md:space-y-4">
         {versions.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-zinc-200 border-dashed p-8 md:p-12 text-center">
-            <History className="w-8 h-8 text-zinc-300 mx-auto mb-4" />
-            <h3 className="text-base md:text-lg font-bold text-zinc-900 mb-1">No saved versions</h3>
-            <p className="text-sm text-zinc-500">Save your first draft to create a restore point.</p>
+          <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] border-dashed p-8 md:p-12 text-center">
+            <History className="w-8 h-8 text-[#58828B]/50 mx-auto mb-4" />
+            <h3 className="font-display-tight text-xl uppercase text-[#1A1C1E] mb-1">No saved versions</h3>
+            <p className="text-sm text-[#5A6068]">Save your first draft to create a restore point.</p>
           </div>
         ) : (
           versions.map((v) => (
-            <div key={v.id} className="group bg-white rounded-2xl border border-zinc-200 p-4 md:p-5 hover:border-zinc-300 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div key={v.id} className="group bg-white rounded-[1.5rem] border border-[#E8ECEF] p-4 md:p-5 hover:border-[#58828B]/50 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               
               <div className="flex items-start sm:items-center gap-4 w-full sm:w-auto min-w-0">
                 <div className="w-10 h-10 md:w-12 md:h-12 bg-zinc-50 rounded-xl flex items-center justify-center border border-zinc-100 shrink-0">

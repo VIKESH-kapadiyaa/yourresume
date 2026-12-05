@@ -1,536 +1,1717 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Play, 
-  ArrowRight, 
-  Terminal, 
+import { useState, useRef } from 'react';
+import {
+  motion,
+  AnimatePresence,
+  MotionConfig,
+  useScroll,
+  useSpring,
+  useMotionValue,
+  useTransform,
+} from 'framer-motion';
+import {
+  Sparkles,
+  ArrowUpRight,
+  Wand2,
+  FileCheck2,
+  X,
+  Upload,
+  Target,
+  FileText,
+  ChevronDown,
+  Terminal,
   CheckCircle2,
-  PenTool,
-  AlignLeft,
-  Gauge,
-  Quote,
-  Zap
 } from 'lucide-react';
+import useResumeStore from '../store/useResumeStore';
+import useAdminStore from '../store/useAdminStore';
 
-const Reveal = ({ children, delay = 0 }) => {
-  const [isVisible, setIsVisible] = useState(false);
-  const ref = useRef(null);
-  
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setIsVisible(true);
-        observer.unobserve(entry.target);
-      }
-    }, { threshold: 0.1 });
-    
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div 
-      ref={ref} 
-      className={`transition-all duration-1000 ease-out will-change-transform ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-12'}`} 
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
+const ROLE_DATA = {
+  'TECH & AI': {
+    headline: 'SHORTLISTED',
+    caption: 'Highlight GitHub projects, tech stacks, and latency metrics that pass engineering ATS filters.',
+    atsStat: '98% ATS Match',
+    atsSub: 'React • Python • System Design',
+    tplName: 'Dense Academic',
+  },
+  DESIGN: {
+    headline: 'NOTICED FIRST',
+    caption: 'Showcase case studies, product metrics, and clean visual hierarchy without breaking margins.',
+    atsStat: '96% Visual Clarity',
+    atsSub: 'Figma • UX Research • Growth',
+    tplName: 'Apex Modern',
+  },
+  EXECUTIVE: {
+    headline: 'HIRED FASTER',
+    caption: 'Lead with strategic impact, team scale, and revenue outcomes built for leadership roles.',
+    atsStat: '99% Impact Score',
+    atsSub: 'Strategy • P&L • Leadership',
+    tplName: 'Executive Gold',
+  },
+  GRADUATE: {
+    headline: 'INTERVIEW CALLS',
+    caption: 'Spotlight your CGPA, coursework, hackathons, and internships in an ATS-ready format.',
+    atsStat: '95% Grad ATS Fit',
+    atsSub: 'Projects • Internships • CGPA',
+    tplName: 'Oxford Scholar',
+  },
 };
 
-const SpotlightCard = ({ children, className = "", dark = false }) => {
-  const divRef = useRef(null);
-  const [isHovered, setIsHovered] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
+const STUDIO_TABS = [
+  {
+    id: 'import',
+    icon: Upload,
+    title: 'Smart Resume Import',
+    desc: 'Drop in any PDF, DOCX, or TXT resume and populate every section in seconds.',
+  },
+  {
+    id: 'editor',
+    icon: FileText,
+    title: 'Master Content Editor',
+    desc: 'Edit sections live with 1-page capacity tracking and AI bullet enhancement.',
+  },
+  {
+    id: 'ats',
+    icon: Target,
+    title: 'ATS Diagnostics',
+    desc: 'Benchmark your resume against any job description with a 0–100 score.',
+  },
+  {
+    id: 'latex',
+    icon: Terminal,
+    title: 'AI & LaTeX Studio',
+    desc: 'Generate resumes from rough notes or fine-tune raw LaTeX code live.',
+  },
+];
 
-  const handleMouseMove = (e) => {
-    if (!divRef.current) return;
-    const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  };
+const TEMPLATE_CARDS = [
+  {
+    id: 'dense',
+    name: 'Dense Academic',
+    category: 'Tech / Research',
+    backdrop: 'from-[#DCE6E8] to-[#EEF3F4]',
+    headerStyle: 'center-line',
+    accent: '#58828B',
+  },
+  {
+    id: 'apex',
+    name: 'Apex Modern',
+    category: 'Engineering',
+    backdrop: 'from-[#F6DCE1] to-[#FBF2F4]',
+    headerStyle: 'bold-center',
+    accent: '#1A1C1E',
+  },
+  {
+    id: 'executive',
+    name: 'Executive Gold',
+    category: 'Management',
+    backdrop: 'from-[#E5ECEE] to-[#F4F6F7]',
+    headerStyle: 'left-bar',
+    accent: '#D58577',
+  },
+  {
+    id: 'academic',
+    name: 'Oxford Scholar',
+    category: 'Academic',
+    backdrop: 'from-[#E4E7EA] to-[#F4F6F7]',
+    headerStyle: 'double-rule',
+    accent: '#466B73',
+  },
+  {
+    id: 'classic',
+    name: 'The Partner',
+    category: 'Legal / Finance',
+    backdrop: 'from-[#DCE6E8] to-[#F4F6F7]',
+    headerStyle: 'left-clean',
+    accent: '#3B4248',
+  },
+];
 
-  return (
-    <div 
-      ref={divRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`relative overflow-hidden ${className}`}
-    >
-      <div 
-        className={`pointer-events-none absolute -inset-px opacity-0 transition duration-300 ${isHovered ? 'opacity-100' : ''}`}
-        style={{
-           background: `radial-gradient(600px circle at ${position.x}px ${position.y}px, ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.03)'}, transparent 40%)`,
-           zIndex: 0
-        }}
-      />
-      <div className="relative z-10 h-full flex flex-col">{children}</div>
-    </div>
-  );
+const ATS_PRESETS = {
+  Frontend: {
+    score: 92,
+    matched: ['React', 'TypeScript', 'Tailwind', 'REST APIs', 'CI/CD'],
+    missing: ['GraphQL', 'Web Vitals (%)'],
+  },
+  'AI / ML': {
+    score: 95,
+    matched: ['Python', 'RAG', 'FAISS', 'PyTorch', 'FastAPI'],
+    missing: ['Kubernetes', 'Latency (ms)'],
+  },
+  Product: {
+    score: 89,
+    matched: ['Roadmaps', 'A/B Testing', 'SQL', 'Cross-Functional'],
+    missing: ['ARR Impact ($)', 'Retention %'],
+  },
 };
 
-const MagneticButton = ({ children, onClick, className }) => {
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+const POLISH_EXAMPLES = [
+  {
+    label: 'Backend',
+    before: 'Worked on backend APIs and helped the team optimize database queries for our web app.',
+    after: 'Engineered Node.js & PostgreSQL APIs serving 2M+ daily requests, cutting p95 query latency by 42%.',
+  },
+  {
+    label: 'AI / ML',
+    before: 'Built a search feature using LLMs and vector databases for user queries.',
+    after: 'Architected a FAISS RAG pipeline achieving sub-1.8s LLM responses and 40% fewer irrelevant results.',
+  },
+  {
+    label: 'Product',
+    before: 'Managed feature releases and worked with engineers on onboarding.',
+    after: 'Led 3 major feature launches with a 5-person squad, lifting day-7 user activation by 28%.',
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    q: 'What file formats and sizes can I upload?',
+    a: 'You can upload PDF, DOCX, or TXT resumes up to 5 MB in Smart Import or ATS Diagnostics. Your file is parsed directly in the browser.',
+  },
+  {
+    q: 'How does ATS Diagnostics work?',
+    a: 'Paste your target role and job description, then compare either your current studio resume or an uploaded file. Lexicon scores keyword coverage, phrase matches, impact metrics, and section completeness from 0 to 100.',
+  },
+  {
+    q: 'What export formats are supported?',
+    a: 'Export your resume as an ATS-readable PDF or an editable Microsoft Word (.docx) document in one click, and save Version History checkpoints anytime.',
+  },
+  {
+    q: 'Can I switch templates without rewriting my resume?',
+    a: 'Yes. All 5 templates, accent colors, and font settings share the same underlying resume data, so switching designs updates your live preview instantaneously.',
+  },
+  {
+    q: 'How does AI Bullet Polishing & LaTeX Studio work?',
+    a: 'Inside Master Content, click the AI sparkle icon on any experience bullet to rewrite it into a quantified STAR achievement. Or use the AI & LaTeX tab to generate a full resume from rough notes.',
+  },
+  {
+    q: 'Can I save different versions of my resume for different jobs?',
+    a: 'Yes. Version History lets you save named snapshots of your resume, preview them side-by-side, and restore any previous version in one click.',
+  },
+];
+
+const PerspectiveReveal = ({ children, delay = 0, className = '' }) => (
+  <motion.div
+    initial={{ opacity: 0, y: 28, rotateX: 10, scale: 0.97 }}
+    whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+    viewport={{ once: true, amount: 0.15 }}
+    transition={{
+      duration: 0.65,
+      delay,
+      ease: [0.16, 1, 0.3, 1],
+    }}
+    style={{ transformPerspective: 1100 }}
+    className={className}
+  >
+    {children}
+  </motion.div>
+);
+
+const SpotlightSurface = ({ children, className = '', onClick }) => {
   const ref = useRef(null);
-  
-  const handleMouseMove = (e) => {
+  const [coords, setCoords] = useState({ x: 0, y: 0, active: false });
+
+  const handleMove = (e) => {
     if (!ref.current) return;
     const rect = ref.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left - rect.width / 2) * 0.2; // The multiplier controls the "pull" strength
-    const y = (e.clientY - rect.top - rect.height / 2) * 0.2;
-    setPos({ x, y });
+    setCoords({ x: e.clientX - rect.left, y: e.clientY - rect.top, active: true });
   };
 
   return (
-    <button 
+    <div
       ref={ref}
       onClick={onClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setPos({ x: 0, y: 0 })}
-      className={className}
-      style={{ 
-        transform: `translate(${pos.x}px, ${pos.y}px)`, 
-        transition: pos.x === 0 ? 'transform 0.5s cubic-bezier(0.23, 1, 0.32, 1)' : 'none' 
-      }}
+      onMouseMove={handleMove}
+      onMouseLeave={() => setCoords((prev) => ({ ...prev, active: false }))}
+      className={`relative overflow-hidden ${className}`}
     >
-      {children}
-    </button>
+      <div
+        className="pointer-events-none absolute -inset-px transition-opacity duration-300"
+        style={{
+          opacity: coords.active ? 1 : 0,
+          background: `radial-gradient(500px circle at ${coords.x}px ${coords.y}px, rgba(244,199,206,0.16), transparent 45%)`,
+        }}
+      />
+      <div className="relative z-10 h-full flex flex-col justify-between">{children}</div>
+    </div>
   );
 };
 
-const LandingPage = ({ onStart = () => console.log("Started") }) => {
-  const [scrolled, setScrolled] = useState(false);
-  const [typedCode, setTypedCode] = useState("");
-  
-  // Interactive States
-  const [atsScore, setAtsScore] = useState(0);
-  const [buildTime, setBuildTime] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [isHoveringPreview, setIsHoveringPreview] = useState(false);
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
+const TiltTemplateCard = ({ tpl, onClick }) => {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
 
-  const codeSnippet = "\\item Engineered distributed systems processing 5M+ daily events...";
-
-  // Detect touch device
-  useEffect(() => {
-    setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0);
-  }, []);
-
-  // Nav scroll listener
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  // Typing effect for the code editor
-  useEffect(() => {
-    let i = 0;
-    const typingInterval = setInterval(() => {
-      if (i < codeSnippet.length) {
-        setTypedCode(codeSnippet.substring(0, i + 1));
-        i++;
-      } else {
-        setTimeout(() => { i = 0; setTypedCode(""); }, 3000); 
-      }
-    }, 50);
-    return () => clearInterval(typingInterval);
-  }, []);
-
-  // Dynamic Number Counter Animation
-  useEffect(() => {
-    let startTime;
-    const duration = 2500; // 2.5 seconds
-    
-    const animate = (time) => {
-      if (!startTime) startTime = time;
-      const progress = Math.min((time - startTime) / duration, 1);
-      const ease = 1 - Math.pow(1 - progress, 4); // Quartic ease out curve
-      
-      setAtsScore(Math.floor(ease * 98));
-      setBuildTime((ease * 0.42).toFixed(2));
-      
-      if (progress < 1) requestAnimationFrame(animate);
-    };
-    
-    requestAnimationFrame(animate);
-  }, []);
-
-  // 3D Tilt Logic for the PDF preview (disabled on touch)
-  const handleTilt = (e) => {
-    if (isTouchDevice) return;
+  const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-    
-    const rotateX = ((y - centerY) / centerY) * -4; // Max rotation angle
-    const rotateY = ((x - centerX) / centerX) * 4;
-    
-    setTilt({ x: rotateX, y: rotateY });
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -y * 12, ry: x * 12 });
   };
 
   return (
-    <div className="min-h-screen bg-[#FDFDFD] text-slate-900 font-sans antialiased selection:bg-slate-200 selection:text-slate-900 overflow-hidden relative">
-      
-      {/* Background grain */}
-      <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] pointer-events-none mix-blend-overlay"></div>
-      <div className="absolute top-0 inset-x-0 h-[500px] bg-gradient-to-b from-slate-100/50 to-transparent pointer-events-none" />
-
-      {/* Glassmorphic Navbar */}
-      <nav className={`fixed top-0 w-full z-50 transition-all duration-500 ${scrolled ? 'bg-white/80 backdrop-blur-xl border-b border-slate-200/50 py-3 md:py-4' : 'bg-transparent py-4 md:py-6'}`}>
-        <div className="max-w-[88rem] mx-auto px-4 md:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-2 md:gap-3 cursor-pointer group">
-            <div className="w-7 h-7 md:w-8 md:h-8 rounded bg-slate-900 flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
-              <span className="text-white font-serif italic text-base md:text-lg leading-none pr-0.5">L</span>
+    <motion.div
+      onMouseMove={handleMove}
+      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      animate={{ rotateX: tilt.rx, rotateY: tilt.ry }}
+      transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+      style={{ transformPerspective: 900 }}
+      onClick={onClick}
+      className={`group rounded-[1.5rem] bg-gradient-to-b ${tpl.backdrop} p-4 pt-5 flex flex-col justify-between cursor-pointer hover:shadow-lg transition-shadow h-full`}
+    >
+      <div className="bg-white rounded-xl p-3.5 h-36 shadow-xs flex flex-col justify-between group-hover:-translate-y-1 transition-transform">
+        <div>
+          {tpl.headerStyle === 'left-bar' ? (
+            <div className="pl-2 border-l-4" style={{ borderColor: tpl.accent }}>
+              <div className="h-2.5 w-20 bg-[#1A1C1E] rounded-full" />
+              <div className="h-1.5 w-12 bg-gray-300 rounded-full mt-1" />
             </div>
-            <span className="font-semibold text-base md:text-lg tracking-tight text-slate-900">Lexicon.</span>
-          </div>
+          ) : tpl.headerStyle === 'double-rule' ? (
+            <div className="text-center pb-2 border-b-2 border-double border-[#1A1C1E]">
+              <div className="h-2.5 w-20 bg-[#1A1C1E] rounded-full mx-auto" />
+              <div className="h-1.5 w-14 bg-gray-300 rounded-full mx-auto mt-1" />
+            </div>
+          ) : (
+            <div className="pb-2 border-b" style={{ borderColor: tpl.accent }}>
+              <div className="h-2.5 w-24 bg-[#1A1C1E] rounded-full" />
+              <div className="h-1.5 w-14 bg-gray-300 rounded-full mt-1" />
+            </div>
+          )}
 
-          <div className="hidden md:flex items-center gap-10 text-sm font-medium text-slate-500">
-            <a href="#features" className="hover:text-slate-900 transition-colors">Features</a>
-            <a href="#workflow" className="hover:text-slate-900 transition-colors">Workflow</a>
-          </div>
-
-          <div className="flex items-center gap-3 md:gap-6">
-            <button className="hidden md:block text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors">
-              Sign in
-            </button>
-            <MagneticButton 
-              onClick={onStart}
-              className="bg-slate-900 hover:bg-slate-800 text-white px-4 md:px-5 py-2 md:py-2.5 rounded-full text-xs md:text-sm font-medium transition-all flex items-center gap-1.5 md:gap-2 shadow-[0_4px_14px_0_rgb(0,0,0,0.1)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.15)] hover:-translate-y-0.5"
-            >
-              Start building <ArrowRight className="w-3.5 h-3.5 md:w-4 md:h-4" />
-            </MagneticButton>
+          <div className="mt-3 space-y-1.5">
+            <div className="h-1.5 w-full bg-gray-200 rounded-full" />
+            <div className="h-1.5 w-5/6 bg-gray-200 rounded-full" />
+            <div className="h-1.5 w-4/5 bg-gray-200 rounded-full" />
           </div>
         </div>
-      </nav>
 
-      <main className="pt-28 md:pt-40 pb-16 md:pb-20 relative z-10">
-        
-        <section className="px-4 md:px-6 max-w-5xl mx-auto text-center flex flex-col items-center">
-          <h1 className="text-[2.75rem] sm:text-[3.5rem] md:text-[6.5rem] font-medium tracking-tighter text-slate-900 mb-4 md:mb-6 leading-[1.05]">
-            Compile your <br className="hidden sm:block" />
-            <span className="font-serif italic text-slate-600 pr-2 md:pr-4">career legacy.</span>
-          </h1>
-          
-          <p className="text-base md:text-xl text-slate-500 mb-8 md:mb-10 max-w-2xl leading-relaxed font-normal px-2">
-            The developer's standard for crafting impeccable resumes. Write in Markdown, compile to mathematically perfect LaTeX.
-          </p>
-          
-          <Reveal delay={100}>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 md:gap-4 w-full sm:w-auto px-2">
-              <MagneticButton 
-                onClick={onStart}
-                className="w-full sm:w-auto px-6 md:px-8 py-3.5 md:py-4 bg-slate-900 text-white rounded-full font-medium text-sm md:text-base transition-all shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.2)] flex items-center justify-center gap-2"
+        <div className="flex items-center gap-1.5">
+          <span className="h-2 w-8 rounded-full" style={{ backgroundColor: tpl.accent }} />
+          <span className="h-2 w-10 bg-gray-100 rounded-full" />
+        </div>
+      </div>
+
+      <div className="mt-3.5 flex items-center justify-between">
+        <div>
+          <h3 className="font-display-tight text-base uppercase text-[#1A1C1E]">{tpl.name}</h3>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6068]">{tpl.category}</p>
+        </div>
+        <span className="w-7 h-7 rounded-full bg-white text-[#1A1C1E] group-hover:bg-[#1A1C1E] group-hover:text-white flex items-center justify-center transition-colors">
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </span>
+      </div>
+    </motion.div>
+  );
+};
+
+const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () => {} }) => {
+  const [selectedRole, setSelectedRole] = useState('TECH & AI');
+  const [activeStudioTab, setActiveStudioTab] = useState('import');
+  const [atsPreset, setAtsPreset] = useState('Frontend');
+  const [polishIdx, setPolishIdx] = useState(0);
+  const [isPolished, setIsPolished] = useState(true);
+  const [previewColor, setPreviewColor] = useState('#58828B');
+  const [previewFont, setPreviewFont] = useState('Inter');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalBadge, setModalBadge] = useState('Lexicon Studio');
+  const [quickName, setQuickName] = useState('');
+  const [quickRole, setQuickRole] = useState('');
+  const [modalSubmitted, setModalSubmitted] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const updatePersonalInfo = useResumeStore((s) => s.updatePersonalInfo);
+  const setVisual = useResumeStore((s) => s.setVisual);
+  const setActiveTemplate = useResumeStore((s) => s.setActiveTemplate);
+  const maxUploadMB = useAdminStore((s) => s.config.upload.maxUploadMB);
+  const footerBranding = useAdminStore((s) => s.config.landing.footerBranding);
+
+  // Scroll-linked top hairline progress bar
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 24, restDelta: 0.001 });
+
+  // Spring-loaded 3D parallax for Hero centerpiece
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const springX = useSpring(mouseX, { stiffness: 120, damping: 18, mass: 0.3 });
+  const springY = useSpring(mouseY, { stiffness: 120, damping: 18, mass: 0.3 });
+
+  const svgX = useTransform(springX, (v) => v * 0.9);
+  const svgY = useTransform(springY, (v) => v * 0.9);
+  const leftCardX = useTransform(springX, (v) => v * -0.55);
+  const leftCardY = useTransform(springY, (v) => v * -0.55);
+  const rightCardX = useTransform(springX, (v) => v * 0.55);
+  const rightCardY = useTransform(springY, (v) => v * -0.55);
+
+  const activeRoleData = ROLE_DATA[selectedRole] || ROLE_DATA['TECH & AI'];
+
+  const handleHeroMouseMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    mouseX.set(((e.clientX - rect.left) / rect.width - 0.5) * 24);
+    mouseY.set(((e.clientY - rect.top) / rect.height - 0.5) * 16);
+  };
+
+  const handleHeroMouseLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
+
+  const openEditorModal = (contextTitle = 'Lexicon Studio') => {
+    setModalBadge(contextTitle);
+    setModalSubmitted(false);
+    setModalOpen(true);
+  };
+
+  const closeEditorModal = () => {
+    setModalOpen(false);
+  };
+
+  const handleQuickStart = (e) => {
+    e.preventDefault();
+    if (quickName.trim()) updatePersonalInfo('fullName', quickName.trim());
+    if (quickRole.trim()) updatePersonalInfo('role', quickRole.trim());
+    setModalSubmitted(true);
+    setTimeout(() => {
+      setModalOpen(false);
+      onStart();
+    }, 700);
+  };
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="bg-white text-[#1A1C1E] font-sans antialiased min-h-screen selection:bg-[#58828B] selection:text-white">
+        <style>{`
+          .font-display-tight {
+            font-family: 'Anton', sans-serif;
+            letter-spacing: 0.015em;
+            line-height: 0.94;
+          }
+          @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(1deg); }
+          }
+          .animate-float-slow {
+            animation: floatSlow 6s ease-in-out infinite;
+          }
+        `}</style>
+
+        {/* Scroll-Driven Top Progress Hairline */}
+        <motion.div
+          style={{ scaleX }}
+          className="fixed top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#58828B] via-[#F4C7CE] to-[#1A1C1E] origin-left z-50 pointer-events-none"
+        />
+
+        <main className="w-full px-3 sm:px-5 pt-3 pb-8">
+          {/* HERO SECTION WITH INTEGRATED NOTCHED NAVBAR & BOTTOM-LEFT CUTOUT */}
+          <section id="home" className="relative w-full">
+            {/* Top Navigation Overlay Bar */}
+            <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 pb-3 lg:pb-0 lg:mb-[-54px]">
+              <div className="bg-white rounded-full lg:rounded-none lg:rounded-br-[1.75rem] pr-3 py-1.5 lg:pr-5 lg:pb-3 lg:pt-1 flex items-center gap-1.5 sm:gap-2">
+                <a href="#home" className="flex items-center gap-2 pr-2 mr-1 group" aria-label="Lexicon Home">
+                  <div className="w-9 h-9 rounded-full bg-[#1A1C1E] text-white flex items-center justify-center group-hover:bg-[#58828B] transition-colors shadow-xs">
+                    <span className="font-serif italic text-base leading-none pr-0.5">L</span>
+                  </div>
+                  <span className="font-bold text-sm tracking-tight text-[#1A1C1E]">Lexicon.</span>
+                </a>
+
+                <nav className="flex items-center gap-1 sm:gap-2 text-xs sm:text-[13px] font-medium">
+                  <a href="#home" className="bg-[#1A1C1E] text-white px-4 py-1.5 rounded-full transition">
+                    Home
+                  </a>
+                  <a href="#features" className="text-[#1A1C1E] hover:bg-[#F4F6F7] px-3 py-1.5 rounded-full transition">
+                    Studio
+                  </a>
+                  <a href="#templates" className="text-[#1A1C1E] hover:bg-[#F4F6F7] px-3 py-1.5 rounded-full transition">
+                    Templates
+                  </a>
+                  <a href="#how-it-works" className="hidden sm:inline-block text-[#1A1C1E] hover:bg-[#F4F6F7] px-3 py-1.5 rounded-full transition">
+                    How it works
+                  </a>
+                  <a href="#faq" className="hidden sm:inline-block text-[#1A1C1E] hover:bg-[#F4F6F7] px-3 py-1.5 rounded-full transition">
+                    FAQ
+                  </a>
+                </nav>
+              </div>
+
+              <div className="bg-white rounded-full lg:rounded-none lg:rounded-bl-[1.75rem] pl-3 py-1.5 lg:pl-5 lg:pb-3 lg:pt-1 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onSignIn}
+                  className="hidden sm:inline-block text-xs sm:text-[13px] font-semibold text-[#1A1C1E] hover:bg-[#F4F6F7] px-3.5 py-2 rounded-full transition cursor-pointer"
+                >
+                  Sign in
+                </button>
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={() => openEditorModal()}
+                  className="flex items-center gap-2 bg-[#F4F6F7] hover:bg-[#E8ECEF] text-[#1A1C1E] text-xs sm:text-[13px] font-semibold px-4 py-2 rounded-full transition cursor-pointer group"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#58828B] group-hover:rotate-12 transition-transform" />
+                  <span>Build resume with Lexicon</span>
+                </motion.button>
+              </div>
+            </div>
+
+            {/* Teal-Slate 3D Stylized Hero Banner */}
+            <div
+              onMouseMove={handleHeroMouseMove}
+              onMouseLeave={handleHeroMouseLeave}
+              className="relative w-full min-h-[560px] sm:min-h-[600px] lg:min-h-[640px] rounded-[1.75rem] bg-gradient-to-b from-[#658E97] via-[#58828B] to-[#6E939B] overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-12"
+            >
+              {/* 3D Clay-Style Visual Art Scene */}
+              <div className="absolute inset-0 select-none overflow-hidden">
+                <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-[640px] h-[360px] bg-[#F4C7CE]/20 rounded-full blur-3xl pointer-events-none"></div>
+                <div className="absolute top-12 right-[16%] sm:right-[22%] w-6 h-6 rounded-full bg-gradient-to-br from-white via-[#F3ECEE] to-[#C8BEC4] shadow-lg animate-float-slow pointer-events-none"></div>
+
+                {/* Left Floating Interactive Glass Metric Card */}
+                <motion.button
+                  type="button"
+                  onClick={onStart}
+                  initial={{ opacity: 0, x: -24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ scale: 1.05 }}
+                  style={{ x: leftCardX, y: leftCardY }}
+                  className="hidden lg:flex items-center gap-3 absolute top-28 left-12 z-20 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 shadow-lg transition-colors cursor-pointer text-left"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeRoleData.atsStat}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <p className="text-white text-xs font-bold leading-none">{activeRoleData.atsStat}</p>
+                      <p className="text-white/80 text-[10px] mt-1">{activeRoleData.atsSub}</p>
+                    </motion.div>
+                  </AnimatePresence>
+                </motion.button>
+
+                {/* Right Floating Interactive Glass Template Card */}
+                <motion.button
+                  type="button"
+                  onClick={() => openEditorModal(activeRoleData.tplName)}
+                  initial={{ opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.7, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ scale: 1.05 }}
+                  style={{ x: rightCardX, y: rightCardY }}
+                  className="hidden lg:flex items-center gap-3 absolute top-28 right-12 z-20 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 rounded-2xl px-4 py-3 shadow-lg transition-colors cursor-pointer text-left"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-white/95 text-[#1A1C1E] flex items-center justify-center font-display-tight text-xs shrink-0">
+                    PDF
+                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeRoleData.tplName}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <p className="text-white text-xs font-bold leading-none">{activeRoleData.tplName}</p>
+                      <p className="text-white/80 text-[10px] mt-1">Click to try this template ↗</p>
+                    </motion.div>
+                  </AnimatePresence>
+                </motion.button>
+
+                <motion.svg
+                  initial={{ opacity: 0, scale: 0.92, y: 18 }}
+                  animate={{ opacity: 0.95, scale: 1, y: 0 }}
+                  transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ x: svgX, y: svgY }}
+                  className="absolute -top-6 sm:-top-4 left-1/2 -translate-x-1/2 w-[540px] sm:w-[680px] lg:w-[740px] h-auto pointer-events-none"
+                  viewBox="0 0 800 500"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <defs>
+                    <radialGradient id="pinkCloudMain" cx="42%" cy="32%" r="65%">
+                      <stop offset="0%" stopColor="#FFF5F7" />
+                      <stop offset="45%" stopColor="#F6CDD3" />
+                      <stop offset="82%" stopColor="#DDA6AF" />
+                      <stop offset="100%" stopColor="#B9838D" />
+                    </radialGradient>
+                    <radialGradient id="pinkCloudShadow" cx="35%" cy="30%" r="68%">
+                      <stop offset="0%" stopColor="#FCE3E7" />
+                      <stop offset="55%" stopColor="#E7B3BC" />
+                      <stop offset="100%" stopColor="#B07A84" />
+                    </radialGradient>
+                    <linearGradient id="resumeCard3D" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#FFFFFF" />
+                      <stop offset="100%" stopColor="#E4E9EC" />
+                    </linearGradient>
+                    <linearGradient id="terracottaAccent" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stopColor="#D98B7C" />
+                      <stop offset="100%" stopColor="#A85D50" />
+                    </linearGradient>
+                    <filter id="softClayShadow" x="-15%" y="-15%" width="130%" height="130%">
+                      <feDropShadow dx="0" dy="18" stdDeviation="16" floodColor="#2D464C" floodOpacity="0.28" />
+                    </filter>
+                  </defs>
+
+                  <g filter="url(#softClayShadow)">
+                    <circle cx="245" cy="215" r="42" fill="url(#pinkCloudShadow)" />
+                    <circle cx="272" cy="202" r="34" fill="url(#pinkCloudMain)" />
+                    <rect x="256" y="245" width="12" height="45" rx="6" fill="#C48F98" />
+                  </g>
+
+                  <g filter="url(#softClayShadow)">
+                    <circle cx="535" cy="185" r="46" fill="url(#pinkCloudMain)" />
+                    <circle cx="566" cy="204" r="34" fill="url(#pinkCloudShadow)" />
+                    <circle cx="512" cy="208" r="30" fill="url(#pinkCloudShadow)" />
+                    <rect x="536" y="225" width="13" height="55" rx="6" fill="#BA8690" />
+                  </g>
+
+                  <g filter="url(#softClayShadow)">
+                    <circle cx="385" cy="150" r="88" fill="url(#pinkCloudMain)" />
+                    <circle cx="315" cy="195" r="68" fill="url(#pinkCloudShadow)" />
+                    <circle cx="458" cy="188" r="74" fill="url(#pinkCloudMain)" />
+                    <circle cx="385" cy="210" r="82" fill="url(#pinkCloudMain)" />
+                    <circle cx="345" cy="135" r="55" fill="url(#pinkCloudMain)" />
+                    <circle cx="430" cy="132" r="52" fill="url(#pinkCloudMain)" />
+                  </g>
+
+                  <g filter="url(#softClayShadow)" transform="translate(275, 225)">
+                    <rect x="10" y="95" width="230" height="24" rx="12" fill="#D5DEE2" />
+                    <rect x="22" y="28" width="76" height="72" rx="10" fill="url(#resumeCard3D)" />
+                    <rect x="22" y="22" width="76" height="14" rx="7" fill="url(#terracottaAccent)" />
+                    <rect x="33" y="46" width="32" height="6" rx="3" fill="#58828B" />
+                    <rect x="33" y="58" width="54" height="5" rx="2.5" fill="#B7C4C9" />
+                    <rect x="33" y="68" width="46" height="5" rx="2.5" fill="#B7C4C9" />
+                    <rect x="33" y="78" width="50" height="5" rx="2.5" fill="#B7C4C9" />
+
+                    <rect x="86" y="4" width="94" height="98" rx="12" fill="url(#resumeCard3D)" />
+                    <path
+                      d="M86 16C86 9.37258 91.3726 4 98 4H168C174.627 4 180 9.37258 180 16V24H86V16Z"
+                      fill="url(#terracottaAccent)"
+                    />
+                    <circle cx="110" cy="44" r="11" fill="#F4C7CE" />
+                    <rect x="128" y="37" width="38" height="6" rx="3" fill="#466B73" />
+                    <rect x="128" y="47" width="28" height="5" rx="2.5" fill="#9EB0B7" />
+                    <rect x="99" y="64" width="20" height="14" rx="4" fill="#69929B" />
+                    <rect x="123" y="64" width="20" height="14" rx="4" fill="#69929B" />
+                    <rect x="147" y="64" width="20" height="14" rx="4" fill="#69929B" />
+                    <rect x="99" y="82" width="68" height="8" rx="4" fill="#CBD5D9" />
+
+                    <rect x="168" y="34" width="64" height="66" rx="10" fill="url(#resumeCard3D)" />
+                    <circle cx="200" cy="54" r="10" fill="#58828B" />
+                    <path
+                      d="M196 54L199 57L205 51"
+                      stroke="white"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <rect x="180" y="72" width="40" height="5" rx="2.5" fill="#B7C4C9" />
+                    <rect x="180" y="82" width="30" height="5" rx="2.5" fill="#B7C4C9" />
+                  </g>
+                </motion.svg>
+
+                <div className="absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-[#3F636B]/80 via-[#4E767F]/35 to-transparent pointer-events-none"></div>
+              </div>
+
+              <div className="h-24 lg:h-36"></div>
+
+              {/* Center-Bottom Hero Typography & Interactive Template Category Pills */}
+              <div className="relative z-20 mt-auto">
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-end gap-4 lg:gap-8 lg:mb-6">
+                  <div className="lg:col-span-5 lg:pb-6 overflow-hidden">
+                    <motion.h1
+                      initial={{ y: 50, opacity: 0, filter: 'blur(8px)' }}
+                      animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
+                      transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                      className="font-display-tight text-white text-[3.4rem] sm:text-[4.6rem] xl:text-[5.5rem] uppercase tracking-tight"
+                    >
+                      CRAFTED TO GET
+                    </motion.h1>
+                  </div>
+
+                  <div className="lg:col-span-7 flex flex-col items-start justify-end">
+                    <AnimatePresence mode="wait">
+                      <motion.p
+                        key={activeRoleData.caption}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                        transition={{ duration: 0.25 }}
+                        className="text-white/95 text-xs sm:text-[13px] leading-relaxed max-w-[420px] mb-3.5 font-normal"
+                      >
+                        {activeRoleData.caption}
+                      </motion.p>
+                    </AnimatePresence>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {Object.keys(ROLE_DATA).map((roleKey) => {
+                        const active = selectedRole === roleKey;
+                        return (
+                          <button
+                            key={roleKey}
+                            type="button"
+                            onClick={() => setSelectedRole(roleKey)}
+                            className={`relative text-[10px] sm:text-[11px] tracking-wider uppercase px-4 py-1.5 rounded-full transition-colors cursor-pointer ${
+                              active ? 'text-[#1A1C1E] font-bold' : 'text-white font-semibold hover:bg-white/20 bg-white/10 backdrop-blur-xs'
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="heroRolePill"
+                                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                                className="absolute inset-0 bg-white rounded-full shadow-xs"
+                              />
+                            )}
+                            <span className="relative z-10">{roleKey}</span>
+                          </button>
+                        );
+                      })}
+                      <motion.button
+                        whileHover={{ scale: 1.04 }}
+                        whileTap={{ scale: 0.96 }}
+                        type="button"
+                        onClick={onStart}
+                        className="bg-[#1A1C1E] hover:bg-black text-white text-[10px] sm:text-[11px] font-bold tracking-wider uppercase px-4 py-1.5 rounded-full shadow-sm transition cursor-pointer inline-flex items-center gap-1"
+                      >
+                        Start Building Free <ArrowUpRight className="w-3.5 h-3.5" />
+                      </motion.button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Slot-Machine Kinetic Second Line */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 items-end gap-4 lg:gap-8 mt-2 lg:mt-0">
+                  <div className="hidden lg:block lg:col-span-5"></div>
+                  <div className="lg:col-span-7 pb-2 overflow-hidden" style={{ perspective: 900 }}>
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeRoleData.headline}
+                        initial={{ y: 40, opacity: 0, rotateX: 35, filter: 'blur(6px)' }}
+                        animate={{ y: 0, opacity: 1, rotateX: 0, filter: 'blur(0px)' }}
+                        exit={{ y: -35, opacity: 0, rotateX: -35, filter: 'blur(6px)' }}
+                        transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                        className="font-display-tight text-white text-[3.4rem] sm:text-[4.6rem] xl:text-[5.5rem] uppercase tracking-tight"
+                      >
+                        {activeRoleData.headline}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Signature Bottom-Left White Cutout Box Overlapping the Hero Banner */}
+            <div className="relative lg:absolute lg:bottom-0 lg:left-0 z-30 mt-5 lg:mt-0 bg-white lg:rounded-tr-[2.25rem] lg:pt-6 lg:pr-8 flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-start justify-between gap-4 lg:w-[340px]">
+              <div>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.25rem] uppercase leading-[0.95]">
+                  RESUMES FOR
+                  <br />
+                  ANY CAREER
+                  <br />
+                  MILESTONES
+                </h2>
+                <p className="text-[#5A6068] text-[13px] leading-relaxed mt-2.5 max-w-[280px]">
+                  5 precision templates &amp; live editing. Choose according to your career goals and target role.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 lg:absolute lg:bottom-4 lg:-right-22 bg-white/95 lg:bg-transparent p-1.5 lg:p-0 rounded-full">
+                <div
+                  className="w-9 h-9 rounded-full overflow-hidden shadow-md bg-[#E6D5D8] flex items-center justify-center"
+                  title="AI Career Coach"
+                >
+                  <svg className="w-full h-full" viewBox="0 0 40 40" fill="none">
+                    <rect width="40" height="40" fill="#E8D2D5" />
+                    <circle cx="20" cy="15" r="7" fill="#58828B" />
+                    <path d="M8 36C8 29.3726 13.3726 24 20 24C26.6274 24 32 29.3726 32 36" fill="#3B5B63" />
+                  </svg>
+                </div>
+                <div
+                  className="w-9 h-9 rounded-full overflow-hidden shadow-md bg-[#D3E0E3] flex items-center justify-center -ml-1"
+                  title="ATS Diagnostics Engine"
+                >
+                  <svg className="w-full h-full" viewBox="0 0 40 40" fill="none">
+                    <rect width="40" height="40" fill="#CBDCE0" />
+                    <circle cx="20" cy="15" r="7" fill="#C97A6D" />
+                    <path d="M8 36C8 29.3726 13.3726 24 20 24C26.6274 24 32 29.3726 32 36" fill="#23272A" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* LOWER 3-COLUMN ASYMMETRIC BENTO SECTION (EQUAL HEIGHT) */}
+          <section className="mt-8 grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+            <PerspectiveReveal delay={0.05} className="md:col-span-4 flex">
+              <div
+                onClick={() => openEditorModal('Minimalist Executive')}
+                className="group relative w-full min-h-[265px] rounded-[1.5rem] bg-gradient-to-b from-[#779CA4] via-[#8EAAB1] to-[#C8D4D8] overflow-hidden cursor-pointer hover:shadow-lg transition-all p-5 flex items-end justify-center"
               >
-                Start Building Free <ArrowRight className="w-4 h-4" />
-              </MagneticButton>
-              <button className="w-full sm:w-auto px-6 md:px-8 py-3.5 md:py-4 bg-white text-slate-700 rounded-full font-medium text-sm md:text-base border border-slate-200 hover:bg-slate-50 hover:border-slate-300 transition-all flex items-center justify-center gap-2 group">
-                <Play className="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors" fill="currentColor" />
-                Watch Demo
+                <div className="absolute -left-6 bottom-6 w-24 h-24 rounded-full bg-[#F4C7CE] opacity-90 blur-[1px] group-hover:scale-105 transition-transform"></div>
+                <div className="absolute -left-2 bottom-16 w-16 h-16 rounded-full bg-[#FADCE1] opacity-95"></div>
+                <div className="absolute -right-5 bottom-8 w-24 h-24 rounded-full bg-[#EBB6BF] opacity-90 group-hover:scale-105 transition-transform"></div>
+                <div className="absolute right-2 bottom-20 w-14 h-14 rounded-full bg-[#F8D5DB] opacity-95"></div>
+
+                <button
+                  type="button"
+                  aria-label="Open Template"
+                  className="absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-white text-[#1A1C1E] flex items-center justify-center shadow-sm group-hover:scale-110 group-hover:bg-[#1A1C1E] group-hover:text-white transition-all"
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+
+                <div className="relative z-10 w-[142px] h-[178px] bg-white rounded-t-xl shadow-[0_12px_30px_rgba(0,0,0,0.16)] p-3.5 flex flex-col justify-between group-hover:-translate-y-1.5 transition-transform duration-300">
+                  <div>
+                    <div className="flex items-center gap-2 pb-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-[#D58577] flex items-center justify-center text-white font-display text-xs">
+                        LX
+                      </div>
+                      <div className="space-y-1 flex-1">
+                        <div className="h-2 w-16 bg-[#1A1C1E] rounded-full"></div>
+                        <div className="h-1.5 w-11 bg-[#58828B] rounded-full"></div>
+                      </div>
+                    </div>
+                    <div className="mt-2 space-y-1.5">
+                      <div className="h-1.5 w-full bg-gray-200 rounded-full"></div>
+                      <div className="h-1.5 w-5/6 bg-gray-200 rounded-full"></div>
+                      <div className="h-1.5 w-4/6 bg-gray-200 rounded-full"></div>
+                    </div>
+                  </div>
+                  <div className="bg-[#F3F6F7] rounded-lg p-1.5 flex items-center justify-between">
+                    <span className="text-[8px] font-bold text-[#466B73] uppercase tracking-wider">ATS Score</span>
+                    <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">99%</span>
+                  </div>
+                </div>
+              </div>
+            </PerspectiveReveal>
+
+            <PerspectiveReveal delay={0.12} className="md:col-span-4 bg-[#F4F6F7] rounded-[1.5rem] p-6 sm:p-7 flex flex-col justify-between min-h-[265px]">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] mb-2">
+                  Why Lexicon
+                </span>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.3rem] uppercase leading-[0.97]">
+                  BENEFITS YOU
+                  <br />
+                  CAN GET BY USING
+                  <br />
+                  OUR EDITOR
+                </h2>
+                <p className="text-[#5A6068] text-xs leading-relaxed mt-3">
+                  Built for speed: import your existing CV, tailor every bullet for ATS, and export cleanly in seconds.
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={onStart}
+                  className="inline-flex items-center justify-center bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-6 py-3 rounded-full transition-colors cursor-pointer"
+                >
+                  TRY LEXICON FREE
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={onSignUp}
+                  className="inline-flex items-center justify-center bg-white hover:bg-[#E8ECEF] text-[#1A1C1E] text-[11px] font-bold uppercase tracking-wider px-6 py-3 rounded-full transition-colors cursor-pointer"
+                >
+                  SIGN UP
+                </motion.button>
+              </div>
+            </PerspectiveReveal>
+
+            <PerspectiveReveal delay={0.18} className="md:col-span-4 flex flex-col justify-between gap-3 min-h-[265px]">
+              <motion.div
+                whileHover={{ x: 4 }}
+                className="flex-1 bg-[#F4F6F7] hover:bg-[#EEF2F3] rounded-2xl p-4 flex items-center gap-3.5 group cursor-pointer transition-colors"
+                onClick={() => openEditorModal('ATS Keyword Engine')}
+              >
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#F4C7CE] to-[#D99BA5] shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-7 h-8 bg-white rounded-md flex flex-col items-center justify-center p-1">
+                    <div className="w-4 h-1 bg-[#D58577] rounded-full mb-1"></div>
+                    <div className="w-4 h-0.5 bg-gray-300 rounded-full mb-0.5"></div>
+                    <div className="w-3 h-0.5 bg-gray-300 rounded-full"></div>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-display-tight text-[#1A1C1E] text-[15px] tracking-wide uppercase">
+                    ATS KEYWORD ENGINE
+                  </h3>
+                  <p className="text-[#5A6068] text-[11.5px] leading-snug mt-0.5">
+                    Aligns bullet points with job descriptions to pass automated screening.
+                  </p>
+                </div>
+              </motion.div>
+
+              <motion.div
+                whileHover={{ x: 4 }}
+                className="flex-1 bg-[#F4F6F7] hover:bg-[#EEF2F3] rounded-2xl p-4 flex items-center gap-3.5 group cursor-pointer transition-colors"
+                onClick={() => openEditorModal('AI Bullet Polishing')}
+              >
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#69929B] to-[#4A7078] shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center text-[#4A7078]">
+                    <Wand2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-display-tight text-[#1A1C1E] text-[15px] tracking-wide uppercase">
+                    AI BULLET POLISHING
+                  </h3>
+                  <p className="text-[#5A6068] text-[11.5px] leading-snug mt-0.5">
+                    Transforms passive duties into quantified achievements in one click.
+                  </p>
+                </div>
+              </motion.div>
+
+              <motion.div
+                whileHover={{ x: 4 }}
+                className="flex-1 bg-[#F4F6F7] hover:bg-[#EEF2F3] rounded-2xl p-4 flex items-center gap-3.5 group cursor-pointer transition-colors"
+                onClick={() => openEditorModal('Instant PDF & DOCX')}
+              >
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#F6D5DA] via-[#E8EFF1] to-[#87ABB3] shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center text-[#D58577]">
+                    <FileCheck2 className="w-4 h-4" />
+                  </div>
+                </div>
+                <div>
+                  <h3 className="font-display-tight text-[#1A1C1E] text-[15px] tracking-wide uppercase">
+                    INSTANT PDF &amp; DOCX
+                  </h3>
+                  <p className="text-[#5A6068] text-[11.5px] leading-snug mt-0.5">
+                    Pixel-perfect formatting that never breaks margins or spacing.
+                  </p>
+                </div>
+              </motion.div>
+            </PerspectiveReveal>
+          </section>
+
+          {/* SECTION 2: INTERACTIVE STUDIO SHOWCASE */}
+          <PerspectiveReveal className="mt-10">
+            <section id="features" className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <div className="lg:col-span-5 bg-[#F4F6F7] rounded-[1.75rem] p-6 sm:p-7 flex flex-col justify-between">
+                <div>
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-white px-3 py-1 rounded-full mb-3">
+                    Inside The Studio
+                  </span>
+                  <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.4rem] uppercase leading-[0.95] mb-5">
+                    EVERY TOOL IN ONE WORKSPACE
+                  </h2>
+
+                  <div className="space-y-2.5">
+                    {STUDIO_TABS.map((tab) => {
+                      const Icon = tab.icon;
+                      const active = activeStudioTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveStudioTab(tab.id)}
+                          className={`relative w-full text-left p-4 rounded-2xl transition-colors flex items-start gap-3.5 cursor-pointer ${
+                            active ? 'text-white' : 'bg-white hover:bg-[#EEF3F4] text-[#1A1C1E]'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="studioTabPill"
+                              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                              className="absolute inset-0 bg-[#1A1C1E] rounded-2xl shadow-md"
+                            />
+                          )}
+                          <div
+                            className={`relative z-10 w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                              active ? 'bg-[#58828B] text-white' : 'bg-[#F4F6F7] text-[#58828B]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div className="relative z-10">
+                            <p className="text-sm font-bold">{tab.title}</p>
+                            <p className={`text-xs mt-0.5 leading-relaxed ${active ? 'text-white/75' : 'text-[#5A6068]'}`}>
+                              {tab.desc}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <SpotlightSurface className="lg:col-span-7 bg-gradient-to-br from-[#EEF3F4] to-[#FBF2F4] rounded-[1.75rem] p-6 sm:p-8">
+                <div className="flex items-center justify-between mb-5">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D58577]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#58828B]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#1A1C1E]" />
+                  </div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#58828B] bg-white px-3 py-1 rounded-full">
+                    Live Workspace Preview
+                  </span>
+                </div>
+
+                <AnimatePresence mode="wait">
+                  {activeStudioTab === 'import' && (
+                    <motion.div
+                      key="import"
+                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm flex-1 flex flex-col justify-center items-center text-center"
+                    >
+                      <div className="w-16 h-16 rounded-2xl bg-[#FBF2F4] text-[#D58577] flex items-center justify-center mb-4">
+                        <Upload className="w-7 h-7" />
+                      </div>
+                      <h3 className="font-display-tight text-2xl uppercase text-[#1A1C1E]">DROP YOUR RESUME HERE</h3>
+                      <p className="text-xs text-[#5A6068] mt-1.5 max-w-sm">
+                        Supports PDF, DOCX, and TXT up to {maxUploadMB} MB. AI structures your data cleanly in seconds.
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-2 mt-5">
+                        {['Personal Info ✓', 'Experience ✓', 'Projects ✓', 'Skills ✓', 'Education ✓'].map((chip) => (
+                          <span key={chip} className="text-[11px] font-semibold bg-[#EEF3F4] text-[#466B73] px-3 py-1 rounded-full">
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {activeStudioTab === 'editor' && (
+                    <motion.div
+                      key="editor"
+                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch"
+                    >
+                      <div className="bg-[#F4F6F7] rounded-xl p-4 space-y-3">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-[#58828B]">Master Content</p>
+                        <div className="bg-white rounded-lg p-2.5">
+                          <p className="text-[10px] text-[#5A6068]">Role</p>
+                          <p className="text-xs font-bold text-[#1A1C1E]">Senior Product Engineer</p>
+                        </div>
+                        <div className="bg-white rounded-lg p-2.5">
+                          <p className="text-[10px] text-[#5A6068]">AI Bullet Enhance</p>
+                          <p className="text-[11px] text-[#1A1C1E] mt-0.5">
+                            Reduced API latency by 42% across 3M+ daily requests...
+                          </p>
+                        </div>
+                      </div>
+                      <div className="border border-gray-100 rounded-xl p-4 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-center justify-between mb-3">
+                            <span className="text-[10px] font-bold uppercase text-[#1A1C1E]">A4 Live Sheet</span>
+                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                              Capacity: 84%
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            <div className="h-3 w-2/3 bg-[#1A1C1E] rounded-full" />
+                            <div className="h-2 w-full bg-gray-200 rounded-full" />
+                            <div className="h-2 w-5/6 bg-gray-200 rounded-full" />
+                            <div className="h-2 w-4/5 bg-gray-200 rounded-full" />
+                          </div>
+                        </div>
+                        <div className="text-[10px] font-semibold text-[#58828B] pt-3">1-Page Auto-Fit Active</div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {activeStudioTab === 'ats' && (
+                    <motion.div
+                      key="ats"
+                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-[#58828B]">
+                            Live ATS Preset Tester
+                          </p>
+                          <h3 className="font-display-tight text-2xl uppercase text-[#1A1C1E]">
+                            {ATS_PRESETS[atsPreset].score} / 100 MATCH SCORE
+                          </h3>
+                        </div>
+                        <div className="flex items-center gap-1.5 bg-[#F4F6F7] p-1 rounded-full">
+                          {Object.keys(ATS_PRESETS).map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setAtsPreset(preset)}
+                              className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                                atsPreset === preset ? 'bg-[#1A1C1E] text-white' : 'text-[#5A6068] hover:text-[#1A1C1E]'
+                              }`}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="bg-[#F4F6F7] rounded-xl p-3.5">
+                          <p className="text-[10px] font-bold uppercase text-emerald-700 mb-2">Matched Keywords</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {ATS_PRESETS[atsPreset].matched.map((kw) => (
+                              <span key={kw} className="text-[11px] font-semibold bg-white text-[#1A1C1E] px-2.5 py-1 rounded-full">
+                                {kw}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="bg-[#FBF2F4] rounded-xl p-3.5">
+                          <p className="text-[10px] font-bold uppercase text-[#A85D50] mb-2">Recommended Additions</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {ATS_PRESETS[atsPreset].missing.map((kw) => (
+                              <span key={kw} className="text-[11px] font-semibold bg-white text-[#A85D50] px-2.5 py-1 rounded-full">
+                                + {kw}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {activeStudioTab === 'latex' && (
+                    <motion.div
+                      key="latex"
+                      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -12, scale: 0.98 }}
+                      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                      className="bg-[#1A1C1E] text-white rounded-2xl p-5 sm:p-6 shadow-sm flex-1 font-mono text-xs flex flex-col justify-between"
+                    >
+                      <div className="space-y-2 leading-relaxed">
+                        <p className="text-[#F4C7CE]">% AI-Generated LaTeX Resume</p>
+                        <p>
+                          <span className="text-[#87ABB3]">\section</span>&#123;Experience&#125;
+                        </p>
+                        <p className="pl-3">
+                          <span className="text-[#D58577]">\resumeSubheading</span>&#123;Tech Lead&#125;&#123;2024 – Present&#125;
+                        </p>
+                        <p className="pl-6 text-white/80">
+                          \item Architected RAG pipeline cutting response latency by 40%...
+                        </p>
+                      </div>
+                      <div className="pt-4 flex items-center justify-between text-[11px] font-sans">
+                        <span className="text-white/60">Fullscreen Syntax-Highlighted Editor</span>
+                        <span className="bg-[#58828B] text-white px-3 py-1 rounded-full font-bold">Sync to Editor ✓</span>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <div className="mt-5 flex items-center justify-between">
+                  <p className="text-xs text-[#5A6068]">Click any tab on the left to preview the workflow.</p>
+                  <motion.button
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    type="button"
+                    onClick={onStart}
+                    className="bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+                  >
+                    Open Studio ↗
+                  </motion.button>
+                </div>
+              </SpotlightSurface>
+            </section>
+          </PerspectiveReveal>
+
+          {/* SECTION 3: VISUAL 5-TEMPLATE SHOWCASE */}
+          <section id="templates" className="mt-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+                  5 Precision Templates
+                </span>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.5rem] uppercase leading-[0.95]">
+                  SWITCH LAYOUTS IN ONE CLICK
+                </h2>
+              </div>
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                type="button"
+                onClick={onStart}
+                className="self-start md:self-auto bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+              >
+                Explore All 5 Templates
+              </motion.button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {TEMPLATE_CARDS.map((tpl, idx) => (
+                <PerspectiveReveal key={tpl.id} delay={idx * 0.06}>
+                  <TiltTemplateCard
+                    tpl={tpl}
+                    onClick={() => {
+                      setActiveTemplate(tpl.id);
+                      openEditorModal(tpl.name);
+                    }}
+                  />
+                </PerspectiveReveal>
+              ))}
+            </div>
+          </section>
+
+          {/* SECTION 3.5: STUDIO SPECS & COMPARISON */}
+          <section className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <PerspectiveReveal delay={0.05} className="lg:col-span-5 grid grid-cols-2 gap-4">
+              {[
+                { value: `${maxUploadMB} MB`, label: 'Max Upload', sub: 'PDF, DOCX & TXT' },
+                { value: '5', label: 'Templates', sub: 'Instant layout switch' },
+                { value: '0–100', label: 'ATS Score', sub: 'Keyword & metric audit' },
+                { value: '1-PAGE', label: 'Auto-Fit', sub: 'PDF & DOCX export' },
+              ].map((stat) => (
+                <motion.div
+                  key={stat.label}
+                  whileHover={{ y: -3 }}
+                  className="bg-[#F4F6F7] rounded-[1.5rem] p-5 flex flex-col justify-between"
+                >
+                  <div className="font-display-tight text-3xl text-[#58828B]">{stat.value}</div>
+                  <div className="mt-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#1A1C1E]">{stat.label}</p>
+                    <p className="text-[11px] text-[#5A6068] mt-0.5">{stat.sub}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </PerspectiveReveal>
+
+            <PerspectiveReveal delay={0.12} className="lg:col-span-7 flex">
+              <SpotlightSurface className="w-full bg-[#1A1C1E] text-white rounded-[1.75rem] p-6 sm:p-8">
+                <div>
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#F4C7CE] mb-2">
+                    Why Switch From Word &amp; Docs
+                  </span>
+                  <h2 className="font-display-tight text-2xl sm:text-3xl uppercase text-white mb-4">
+                    NO MORE BROKEN MARGINS OR GUESSWORK
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-white/85">
+                    {[
+                      'Browser-side PDF, DOCX & TXT parsing',
+                      'Real-time 1-page capacity indicator',
+                      'AI STAR bullet rewriting in one click',
+                      'Job-description keyword gap analysis',
+                      '8 accent colors & 6 font families',
+                      'Named Version History restore points',
+                    ].map((item) => (
+                      <div key={item} className="flex items-center gap-2.5 bg-white/10 rounded-xl px-3.5 py-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-[#F4C7CE] shrink-0" />
+                        <span>{item}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </SpotlightSurface>
+            </PerspectiveReveal>
+          </section>
+
+          {/* SECTION 3.6: INTERACTIVE AI POLISH + LIVE STYLE PLAYGROUND */}
+          <section className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <PerspectiveReveal delay={0.05} className="lg:col-span-7 bg-[#FBF2F4] rounded-[1.75rem] p-6 sm:p-8 flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#A85D50] bg-white px-3 py-1 rounded-full">
+                    Interactive AI Bullet Polishing
+                  </span>
+                  <div className="flex items-center gap-1 bg-white/80 p-1 rounded-full">
+                    {POLISH_EXAMPLES.map((ex, i) => (
+                      <button
+                        key={ex.label}
+                        type="button"
+                        onClick={() => setPolishIdx(i)}
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                          polishIdx === i ? 'bg-[#1A1C1E] text-white' : 'text-[#5A6068] hover:text-[#1A1C1E]'
+                        }`}
+                      >
+                        {ex.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <h2 className="font-display-tight text-[#1A1C1E] text-2xl sm:text-3xl uppercase leading-[0.96] mb-5">
+                  TURN PASSIVE DUTIES INTO QUANTIFIED IMPACT
+                </h2>
+
+                <div className="bg-white rounded-2xl p-5 shadow-xs">
+                  <div className="flex items-center justify-between mb-3">
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
+                        isPolished ? 'bg-emerald-50 text-emerald-700' : 'bg-[#FBF2F4] text-[#A85D50]'
+                      }`}
+                    >
+                      {isPolished ? 'After Lexicon AI (STAR Format)' : 'Before (Weak Bullet)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsPolished((p) => !p)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1A1C1E] bg-[#F4F6F7] hover:bg-[#E8ECEF] px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+                    >
+                      <Wand2 className="w-3.5 h-3.5 text-[#58828B]" />
+                      {isPolished ? 'Show Original' : 'Polish with AI ✨'}
+                    </button>
+                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={`${polishIdx}-${isPolished}`}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.22 }}
+                      className={`text-xs sm:text-sm leading-relaxed ${
+                        isPolished ? 'font-semibold text-[#1A1C1E]' : 'text-[#5A6068]'
+                      }`}
+                    >
+                      “{isPolished ? POLISH_EXAMPLES[polishIdx].after : POLISH_EXAMPLES[polishIdx].before}”
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              <div className="mt-5 flex items-center justify-between">
+                <span className="text-xs text-[#5A6068]">Click Polish with AI or switch role examples above.</span>
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={onStart}
+                  className="bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+                >
+                  Try AI Polish ↗
+                </motion.button>
+              </div>
+            </PerspectiveReveal>
+
+            <PerspectiveReveal delay={0.12} className="lg:col-span-5 bg-[#EEF3F4] rounded-[1.75rem] p-6 sm:p-8 flex flex-col justify-between">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#466B73] bg-white px-3 py-1 rounded-full mb-3">
+                  Live Style Playground
+                </span>
+                <h3 className="font-display-tight text-[#1A1C1E] text-2xl uppercase leading-[0.96]">
+                  COLORS, FONTS &amp; DENSITY
+                </h3>
+
+                {/* Live Mini Preview Card */}
+                <div className="mt-4 bg-white rounded-2xl p-4 shadow-xs" style={{ fontFamily: previewFont }}>
+                  <div className="flex items-center justify-between pb-2 border-b-2" style={{ borderColor: previewColor }}>
+                    <div>
+                      <p className="text-sm font-bold text-[#1A1C1E]">ALEX MORGAN</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: previewColor }}>
+                        Senior Product Engineer
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVisual('accentColor', previewColor);
+                        setVisual('fontFamily', previewFont);
+                        onStart();
+                      }}
+                      className="text-[10px] font-bold px-2.5 py-1 rounded-full text-white cursor-pointer"
+                      style={{ backgroundColor: previewColor }}
+                    >
+                      Use Style ↗
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#5A6068] mt-2 leading-snug">
+                    Click any color or font below to preview and carry it into the studio.
+                  </p>
+                </div>
+
+                <div className="mt-3 bg-white rounded-2xl p-3.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6068] mb-2">Accent Palettes</p>
+                  <div className="flex items-center gap-2">
+                    {['#58828B', '#18181b', '#4f46e5', '#059669', '#d97706', '#e11d48', '#7c3aed', '#0891b2'].map((hex) => (
+                      <motion.button
+                        type="button"
+                        key={hex}
+                        whileHover={{ scale: 1.25 }}
+                        onClick={() => setPreviewColor(hex)}
+                        className={`w-5 h-5 rounded-full shadow-xs cursor-pointer ${
+                          previewColor === hex ? 'ring-2 ring-offset-2 ring-[#1A1C1E]' : ''
+                        }`}
+                        style={{ backgroundColor: hex }}
+                        aria-label={`Select color ${hex}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-3 bg-white rounded-2xl p-3.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6068] mb-2">Included Fonts</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Inter', 'Georgia', 'Playfair Display', 'JetBrains Mono', 'Roboto', 'Merriweather'].map((f) => (
+                      <button
+                        type="button"
+                        key={f}
+                        onClick={() => setPreviewFont(f)}
+                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors cursor-pointer ${
+                          previewFont === f ? 'bg-[#1A1C1E] text-white' : 'bg-[#F4F6F7] text-[#1A1C1E] hover:bg-[#E8ECEF]'
+                        }`}
+                        style={{ fontFamily: f }}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </PerspectiveReveal>
+          </section>
+
+          {/* SECTION 3.7: BUILT FOR EVERY CAREER STAGE */}
+          <section className="mt-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+                  Who Uses Lexicon
+                </span>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.5rem] uppercase leading-[0.95]">
+                  BUILT FOR EVERY CAREER PATH
+                </h2>
+              </div>
+              <p className="text-[#5A6068] text-xs sm:text-sm max-w-md leading-relaxed">
+                Every role highlights different strengths. Pick a starting path tailored to your industry.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  role: 'SOFTWARE & AI',
+                  tpl: 'Dense Academic',
+                  tags: ['GitHub', 'Tech Stack', 'Scale %'],
+                  bg: 'bg-[#F4F6F7]',
+                },
+                {
+                  role: 'PRODUCT & DESIGN',
+                  tpl: 'Apex Modern',
+                  tags: ['Portfolio', 'Metrics', 'Launches'],
+                  bg: 'bg-[#FBF2F4]',
+                },
+                {
+                  role: 'STUDENTS & GRADS',
+                  tpl: 'Oxford Scholar',
+                  tags: ['CGPA Table', 'Projects', 'Awards'],
+                  bg: 'bg-[#EEF3F4]',
+                },
+                {
+                  role: 'EXECUTIVES & LEADS',
+                  tpl: 'Executive Gold',
+                  tags: ['Summary', 'Team Size', 'Revenue'],
+                  bg: 'bg-[#F4F6F7]',
+                },
+              ].map((item, idx) => (
+                <PerspectiveReveal key={item.role} delay={idx * 0.06}>
+                  <motion.div
+                    whileHover={{ y: -5 }}
+                    transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+                    onClick={() => openEditorModal(item.tpl)}
+                    className={`${item.bg} hover:shadow-md rounded-[1.5rem] p-5 sm:p-6 flex flex-col justify-between cursor-pointer transition-shadow h-full`}
+                  >
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-[#58828B]">{item.tpl}</span>
+                      <h3 className="font-display-tight text-xl uppercase text-[#1A1C1E] mt-1">{item.role}</h3>
+                      <div className="flex flex-wrap gap-1.5 mt-3">
+                        {item.tags.map((t) => (
+                          <span key={t} className="text-[10px] font-semibold bg-white text-[#1A1C1E] px-2.5 py-1 rounded-full">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <span className="mt-5 inline-flex items-center gap-1 text-[11px] font-bold text-[#1A1C1E]">
+                      Start with {item.tpl} <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                  </motion.div>
+                </PerspectiveReveal>
+              ))}
+            </div>
+          </section>
+
+          {/* SECTION 4: HOW IT WORKS */}
+          <PerspectiveReveal className="mt-10">
+            <section id="how-it-works">
+              <div className="rounded-[1.75rem] bg-gradient-to-br from-[#58828B] to-[#466B73] text-white p-6 sm:p-10">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-7">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#F4C7CE] mb-2">How It Works</p>
+                    <h2 className="font-display-tight text-white text-[2rem] sm:text-[2.6rem] uppercase leading-[0.95]">
+                      FROM UPLOAD TO INTERVIEW-READY
+                    </h2>
+                  </div>
+                  <motion.button
+                    whileHover={{ scale: 1.03 }}
+                    whileTap={{ scale: 0.97 }}
+                    type="button"
+                    onClick={onStart}
+                    className="self-start md:self-auto bg-white text-[#1A1C1E] hover:bg-[#F4C7CE] text-[11px] font-bold uppercase tracking-wider px-6 py-3 rounded-full transition-colors cursor-pointer"
+                  >
+                    OPEN STUDIO NOW
+                  </motion.button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[
+                    {
+                      step: '01',
+                      title: 'IMPORT OR PROMPT',
+                      desc: 'Upload your current PDF/DOCX resume or paste rough notes into the AI builder.',
+                    },
+                    {
+                      step: '02',
+                      title: 'EDIT & RUN ATS CHECK',
+                      desc: 'Refine bullets in Master Content and benchmark against your target job description.',
+                    },
+                    {
+                      step: '03',
+                      title: 'EXPORT PDF & DOCX',
+                      desc: 'Pick your template, save a version checkpoint, and download a clean PDF or DOCX.',
+                    },
+                  ].map((item) => (
+                    <motion.div
+                      key={item.step}
+                      whileHover={{ y: -4 }}
+                      className="bg-white/10 backdrop-blur-xs rounded-2xl p-5 sm:p-6"
+                    >
+                      <span className="font-display-tight text-3xl text-[#F4C7CE]">{item.step}</span>
+                      <h3 className="font-display-tight text-lg uppercase tracking-wide text-white mt-2">{item.title}</h3>
+                      <p className="text-white/85 text-xs leading-relaxed mt-1.5">{item.desc}</p>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </PerspectiveReveal>
+
+          {/* SECTION 5: FAQ */}
+          <section id="faq" className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div className="lg:col-span-4 bg-[#F4F6F7] rounded-[1.5rem] p-6 sm:p-7 flex flex-col justify-between">
+              <div>
+                <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] mb-2">
+                  Questions
+                </span>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.4rem] uppercase leading-[0.96]">
+                  FREQUENTLY ASKED
+                </h2>
+                <p className="text-[#5A6068] text-xs sm:text-sm mt-2.5 leading-relaxed">
+                  Quick answers on uploading, ATS scoring, templates, and exporting.
+                </p>
+              </div>
+              <motion.button
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                type="button"
+                onClick={onStart}
+                className="mt-6 self-start bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
+              >
+                Launch Studio
+              </motion.button>
+            </div>
+
+            <div className="lg:col-span-8 space-y-2.5">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="rounded-2xl bg-[#F4F6F7] overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                      className="w-full flex items-center justify-between px-5 py-4 text-left cursor-pointer"
+                    >
+                      <span className="text-sm font-semibold text-[#1A1C1E]">{item.q}</span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#58828B] transition-transform duration-300 shrink-0 ml-3 ${
+                          isOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-5 pb-4 text-xs sm:text-[13px] text-[#5A6068] leading-relaxed">
+                            {item.a}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* FINAL CTA BANNER */}
+          <PerspectiveReveal className="mt-10">
+            <div className="rounded-[1.75rem] bg-[#FBF2F4] p-7 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div>
+                <div className="inline-flex items-center gap-2 mb-3">
+                  <div className="w-7 h-7 rounded-full bg-[#1A1C1E] text-white flex items-center justify-center font-serif italic text-xs">
+                    L
+                  </div>
+                  <span className="text-xs font-bold uppercase tracking-widest text-[#58828B]">Lexicon Studio</span>
+                </div>
+                <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.75rem] uppercase leading-[0.95]">
+                  READY TO BUILD A SHARPER RESUME?
+                </h2>
+                <p className="text-[#5A6068] text-xs sm:text-sm mt-2 max-w-xl leading-relaxed">
+                  Upload your existing resume or start fresh with AI, check your ATS score, and download your PDF or DOCX in minutes.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={onStart}
+                  className="bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-colors cursor-pointer"
+                >
+                  START BUILDING FREE
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={onSignUp}
+                  className="bg-white hover:bg-[#EEF3F4] text-[#1A1C1E] text-[11px] font-bold uppercase tracking-wider px-7 py-3.5 rounded-full transition-colors cursor-pointer"
+                >
+                  CREATE ACCOUNT
+                </motion.button>
+              </div>
+            </div>
+          </PerspectiveReveal>
+
+          {/* FOOTER */}
+          <footer className="mt-10 rounded-[1.75rem] bg-[#1A1C1E] text-white px-6 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                <span className="font-display-tight text-sm text-[#F4C7CE]">L</span>
+              </div>
+              <span className="text-white/75">
+                © {new Date().getFullYear()} Lexicon Systems.{' '}
+                <strong className="text-white">{footerBranding}</strong>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4 font-semibold">
+              <button type="button" onClick={onSignIn} className="text-white/80 hover:text-white transition-colors cursor-pointer">
+                Sign in
+              </button>
+              <button type="button" onClick={onSignUp} className="text-white/80 hover:text-white transition-colors cursor-pointer">
+                Sign up
+              </button>
+              <button
+                type="button"
+                onClick={onStart}
+                className="bg-white text-[#1A1C1E] px-4 py-2 rounded-full hover:bg-[#F4C7CE] transition-colors cursor-pointer"
+              >
+                Open Studio
               </button>
             </div>
-          </Reveal>
-        </section>
+          </footer>
+        </main>
 
-        <section className="relative max-w-6xl mx-auto px-4 md:px-6 mt-16 md:mt-32">
-          <Reveal delay={200}>
-          <div className="absolute inset-0 bg-slate-100 rounded-2xl md:rounded-[2.5rem] transform -rotate-1 scale-[1.02] -z-10 blur-sm"></div>
-          
-          <div className="relative rounded-xl md:rounded-2xl bg-white shadow-[0_20px_80px_-20px_rgba(0,0,0,0.1)] overflow-hidden ring-1 ring-slate-900/5">
-            
-            <div className="flex items-center justify-between px-3 md:px-4 py-2.5 md:py-3 bg-white border-b border-slate-100">
-              <div className="flex items-center gap-1.5 md:gap-2">
-                <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-slate-200"></div>
-                <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-slate-200"></div>
-                <div className="w-2.5 h-2.5 md:w-3 md:h-3 rounded-full bg-slate-200"></div>
-              </div>
-              <div className="text-[10px] md:text-xs font-medium text-slate-400 flex items-center gap-1.5 md:gap-2 bg-slate-50 px-2 md:px-3 py-1 md:py-1.5 rounded-md border border-slate-100">
-                <Terminal className="w-3 h-3 md:w-3.5 md:h-3.5" /> <span className="hidden sm:inline">experience.</span>tex
-              </div>
-              <div className="flex gap-2">
-                 <div className="text-[9px] md:text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 flex items-center gap-1 shadow-sm transition-all">
-                   <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></div> ATS: {atsScore}%
-                 </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col md:flex-row h-[350px] sm:h-[400px] md:h-[600px] bg-slate-50/50">
-              {/* Left Side: Dark Code Editor */}
-              <div className="flex-1 bg-[#09090b] border-b md:border-b-0 md:border-r border-slate-800/50 p-4 md:p-6 font-mono text-[11px] md:text-[13px] overflow-hidden relative shadow-inner">
-                <div className="flex">
-                  <div className="text-slate-700 text-right pr-3 md:pr-4 select-none flex flex-col gap-1.5 md:gap-2 font-medium">
-                    {[...Array(15)].map((_, i) => <span key={i}>{i+1}</span>)}
-                  </div>
-                  <div className="text-slate-300 flex flex-col gap-1.5 md:gap-2 w-full font-medium leading-relaxed tracking-tight overflow-hidden">
-                    <div><span className="text-blue-400">\section</span><span className="text-yellow-300">&#123;</span><span className="text-white">Experience</span><span className="text-yellow-300">&#125;</span></div>
-                    <br />
-                    <div><span className="text-pink-400">\resumeSubheading</span></div>
-                    <div className="pl-2 md:pl-4 truncate"><span className="text-yellow-300">&#123;</span><span className="text-green-300">Vertex Systems</span><span className="text-yellow-300">&#125;&#123;</span>San Francisco, CA<span className="text-yellow-300">&#125;</span></div>
-                    <div className="pl-2 md:pl-4 truncate"><span className="text-yellow-300">&#123;</span><span className="text-green-300">Senior Software Engineer</span><span className="text-yellow-300">&#125;&#123;</span>2021 -- Present<span className="text-yellow-300">&#125;</span></div>
-                    <div><span className="text-pink-400">\resumeItemListStart</span></div>
-                    
-                    {/* Animated Typing Area */}
-                    <div className="pl-2 md:pl-4 flex items-center text-slate-100 truncate">
-                      <span className="text-pink-400 mr-1">\item</span> <span className="hidden sm:inline">Architected highly scalable microservices...</span><span className="sm:hidden">Architected microservices...</span>
-                    </div>
-                    <div className="pl-2 md:pl-4 flex items-center text-slate-100 truncate">
-                      <span className="text-pink-400 mr-1">\item</span> <span className="hidden sm:inline">Reduced database query latency by 45\%...</span><span className="sm:hidden">Reduced latency 45\%...</span>
-                    </div>
-                    <div className="pl-2 md:pl-4 flex items-center text-amber-200 truncate">
-                      {typedCode}
-                      <span className="inline-block w-2 h-4 bg-amber-400/80 animate-pulse ml-0.5 align-middle"></span>
-                    </div>
-                    
-                    <div><span className="text-pink-400">\resumeItemListEnd</span></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Side: High-Fidelity PDF Preview with 3D Tilt */}
-              <div 
-                className="hidden md:flex flex-[1.2] bg-slate-50 p-8 items-center justify-center relative overflow-hidden [perspective:1000px]"
-                onMouseMove={(e) => {
-                  if (!isTouchDevice) {
-                    setIsHoveringPreview(true);
-                    handleTilt(e);
-                  }
-                }}
-                onMouseLeave={() => {
-                  setIsHoveringPreview(false);
-                  setTilt({ x: 0, y: 0 });
-                }}
+        {/* Interactive Live Resume Quick-Preview Modal */}
+        <AnimatePresence>
+          {modalOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
+              onClick={closeEditorModal}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 16 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 10 }}
+                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-white w-full max-w-lg rounded-[1.75rem] p-6 sm:p-8 shadow-2xl relative"
+                onClick={(e) => e.stopPropagation()}
               >
-                <div 
-                  className="w-[85%] h-full bg-white shadow-[0_8px_30px_rgb(0,0,0,0.08)] ring-1 ring-slate-200/60 flex flex-col p-8 transition-transform will-change-transform"
-                  style={{
-                    transform: isHoveringPreview 
-                      ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale3d(1.02, 1.02, 1.02)` 
-                      : 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)',
-                    transition: isHoveringPreview ? 'none' : 'transform 0.7s cubic-bezier(0.23, 1, 0.32, 1)'
-                  }}
+                <button
+                  type="button"
+                  onClick={closeEditorModal}
+                  className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[#F4F6F7] hover:bg-[#E8ECEF] flex items-center justify-center text-gray-700 transition cursor-pointer"
+                  aria-label="Close modal"
                 >
-                  <div className="border-b-[1.5px] border-slate-900 pb-2 mb-4">
-                    <div className="text-2xl font-serif font-bold text-slate-900 tracking-tight">ALEXANDER CHEN</div>
-                    <div className="text-[9px] text-slate-500 font-sans tracking-widest uppercase mt-1">Software Engineer • alex@example.com • github.com/alexchen</div>
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div className="inline-flex items-center gap-2 bg-[#F4C7CE]/40 text-[#1A1C1E] text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">
+                  <span className="w-2 h-2 rounded-full bg-[#58828B]"></span>
+                  <span>{modalBadge}</span>
+                </div>
+
+                <h3 className="font-display-tight text-3xl text-[#1A1C1E] uppercase">START EDITING YOUR RESUME</h3>
+                <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
+                  Enter your target role below to initialize your tailored Lexicon workspace.
+                </p>
+
+                <form onSubmit={handleQuickStart} className="mt-5 space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={quickName}
+                      onChange={(e) => setQuickName(e.target.value)}
+                      placeholder="e.g. Alex Morgan"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#58828B]"
+                    />
                   </div>
-                  
-                  <div className="mb-2 text-[10px] font-bold tracking-widest text-slate-400 uppercase">Experience</div>
-                  <div className="mb-4">
-                    <div className="flex justify-between items-baseline mb-0.5">
-                      <div className="font-bold text-[12px] text-slate-900">Senior Software Engineer</div>
-                      <div className="text-[10px] text-slate-500 font-medium">2021 — Present</div>
-                    </div>
-                    <div className="text-[11px] text-slate-600 font-medium italic mb-2">Vertex Systems</div>
-                    <ul className="list-disc pl-4 text-[10.5px] text-slate-700 space-y-1.5 leading-relaxed">
-                      <li>Architected highly scalable microservices infrastructure serving 2M+ daily active users.</li>
-                      <li>Reduced database query latency by 45% through aggressive caching and indexing.</li>
-                      <li className="bg-slate-100/80 transition-all duration-300">Engineered distributed systems processing 5M+ daily events...</li>
-                    </ul>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Target Job Title</label>
+                    <input
+                      type="text"
+                      required
+                      value={quickRole}
+                      onChange={(e) => setQuickRole(e.target.value)}
+                      placeholder="e.g. Senior Product Designer"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#58828B]"
+                    />
                   </div>
-                </div>
-                
-                {/* Floating Output Indicator */}
-                <div className="absolute bottom-6 right-6 bg-white/90 backdrop-blur-sm border border-slate-200/60 shadow-lg px-4 py-3 rounded-xl flex items-center gap-3 transform transition-transform hover:scale-105 cursor-default">
-                   <div className="bg-slate-100 p-1.5 rounded-lg">
-                     <CheckCircle2 className="w-4 h-4 text-slate-700" />
-                   </div>
-                   <div>
-                     <p className="text-[11px] font-semibold text-slate-900">Render Successful</p>
-                     <p className="text-[10px] text-slate-500">Built in {buildTime}s</p>
-                   </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </Reveal>
-        </section>
+                  <div className="pt-2 flex items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={closeEditorModal}
+                      className="px-5 py-2.5 rounded-full text-xs font-semibold text-gray-600 hover:bg-[#F4F6F7] transition cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#1A1C1E] hover:bg-[#58828B] text-white transition cursor-pointer"
+                    >
+                      Launch Lexicon Editor
+                    </button>
+                  </div>
+                </form>
 
-        <section className="py-16 md:py-24">
-          <Reveal>
-          <div className="max-w-7xl mx-auto px-4 md:px-6 text-center">
-            <p className="text-xs font-medium tracking-widest text-slate-400 mb-6 md:mb-8 uppercase">
-              Trusted by engineers at
-            </p>
-            <div className="flex flex-wrap justify-center items-center gap-6 sm:gap-10 md:gap-20 opacity-50 grayscale hover:grayscale-0 hover:opacity-100 transition-all duration-500">
-               <div className="flex items-center gap-2 font-bold text-lg md:text-xl tracking-tighter text-slate-800">
-                 <div className="w-4 h-4 md:w-5 md:h-5 border-[2.5px] md:border-[3px] border-slate-800 border-t-transparent rounded-full rotate-45"></div> VERTEX
-               </div>
-               <div className="flex items-center gap-2 font-semibold text-lg md:text-xl tracking-tight text-slate-800">
-                 <div className="grid grid-cols-2 gap-px w-3.5 h-3.5 md:w-4 md:h-4">
-                   <div className="bg-slate-800 rounded-sm"></div><div className="bg-slate-400 rounded-sm"></div>
-                   <div className="bg-slate-400 rounded-sm"></div><div className="bg-slate-800 rounded-sm"></div>
-                 </div> 
-                 SquareStone
-               </div>
-               <div className="flex items-center font-serif italic text-xl md:text-2xl tracking-tight text-slate-800">
-                 martino.
-               </div>
-            </div>
-          </div>
-          </Reveal>
-        </section>
-
-        <section id="features" className="py-16 md:py-24 px-4 md:px-6 max-w-[80rem] mx-auto border-t border-slate-100">
-          <Reveal>
-          <div className="mb-10 md:mb-16 max-w-2xl">
-            <h2 className="text-2xl sm:text-3xl md:text-5xl font-medium tracking-tighter text-slate-900 mb-3 md:mb-4">
-              Designed for clarity.
-            </h2>
-            <p className="text-slate-500 text-base md:text-lg font-normal">
-              We abstracted away the complex LaTeX configuration so you can focus strictly on writing high-impact content.
-            </p>
-          </div>
-          </Reveal>
-
-          <Reveal delay={100}>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 max-w-6xl">
-            
-            <SpotlightCard className="md:col-span-2 bg-white rounded-2xl p-6 md:p-10 border border-slate-200/50 shadow-sm transition-shadow hover:shadow-md">
-              <PenTool className="w-5 h-5 md:w-6 md:h-6 text-slate-400 mb-4 md:mb-6" />
-              <h3 className="text-xl md:text-2xl font-medium text-slate-900 mb-2 md:mb-3 tracking-tight">Flawless Typesetting</h3>
-              <p className="text-slate-500 font-normal leading-relaxed max-w-md text-sm md:text-base">
-                Powered by a custom LaTeX compiler, every margin, kerning pair, and ligature is mathematically calculated for absolute visual perfection. Your resume, treated as a structural work of art.
-              </p>
-              <div className="mt-6 md:mt-10 bg-slate-50 rounded-xl border border-slate-100 p-4 md:p-5 mt-auto">
-                <div className="flex justify-between items-center text-xs font-mono text-slate-500 mb-3">
-                  <span>Typography Engine</span> <span className="text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded">Active</span>
-                </div>
-                <div className="flex gap-2">
-                   <div className="h-6 md:h-8 flex-1 bg-slate-200 rounded-md"></div>
-                   <div className="h-6 md:h-8 flex-[2] bg-slate-300 rounded-md"></div>
-                   <div className="h-6 md:h-8 flex-[1.5] bg-slate-900 rounded-md"></div>
-                </div>
-              </div>
-            </SpotlightCard>
-
-            <SpotlightCard className="bg-white rounded-2xl p-6 md:p-10 border border-slate-200/50 shadow-sm transition-shadow hover:shadow-md">
-              <Zap className="w-5 h-5 md:w-6 md:h-6 text-slate-400 mb-4 md:mb-6" />
-              <h3 className="text-lg md:text-xl font-medium text-slate-900 mb-2 md:mb-3 tracking-tight">ATS Optimized</h3>
-              <p className="text-slate-500 font-normal leading-relaxed text-sm">
-                Under the hood, we use specifically mapped fonts and metadata to ensure parsing algorithms read your data with absolute accuracy.
-              </p>
-            </SpotlightCard>
-
-            <SpotlightCard className="bg-white rounded-2xl p-6 md:p-10 border border-slate-200/50 shadow-sm transition-shadow hover:shadow-md">
-              <AlignLeft className="w-5 h-5 md:w-6 md:h-6 text-slate-400 mb-4 md:mb-6" />
-              <h3 className="text-lg md:text-xl font-medium text-slate-900 mb-2 md:mb-3 tracking-tight">Markdown Native</h3>
-              <p className="text-slate-500 font-normal leading-relaxed text-sm">
-                Skip the verbose LaTeX syntax. Write in clean, standard Markdown and let our engine handle the complex translation automatically.
-              </p>
-            </SpotlightCard>
-
-            <SpotlightCard dark className="md:col-span-2 bg-slate-900 rounded-2xl p-6 md:p-10 shadow-lg flex flex-col justify-center relative">
-              <div className="absolute top-0 right-0 p-6 md:p-10 opacity-10">
-                <Gauge className="w-32 h-32 md:w-48 md:h-48 text-white" />
-              </div>
-              <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 md:gap-6">
-                <div>
-                  <h3 className="text-xl md:text-2xl font-medium text-white mb-2 tracking-tight">Real-Time Compilation</h3>
-                  <p className="text-slate-400 font-normal text-sm md:text-base">Experience sub-second PDF generation. See your changes instantly as you type.</p>
-                </div>
-                <MagneticButton onClick={onStart} className="whitespace-nowrap px-5 md:px-6 py-2.5 md:py-3 bg-white text-slate-900 font-medium rounded-full hover:bg-slate-50 transition-colors shadow-sm text-sm md:text-base">
-                  Start Writing
-                </MagneticButton>
-              </div>
-            </SpotlightCard>
-
-          </div>
-          </Reveal>
-        </section>
-
-        <section id="workflow" className="py-16 md:py-24 border-t border-slate-100 bg-white relative z-10">
-           <Reveal>
-           <div className="max-w-[80rem] mx-auto px-4 md:px-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-8">
-                 {[
-                   { step: "01", title: "Draft in Markdown", desc: "Write naturally without worrying about formatting, margins, or page breaks." },
-                   { step: "02", title: "Engine Compiles", desc: "Our custom LaTeX engine mathematically calculates the perfect layout in milliseconds." },
-                   { step: "03", title: "Export & Apply", desc: "Download an ATS-optimized, visually flawless PDF ready to land your dream role." }
-                 ].map((item, i) => (
-                    <div key={i} className="flex flex-col group cursor-default">
-                       <span className="text-3xl md:text-4xl font-serif italic text-slate-200 mb-3 md:mb-4 transition-colors duration-500 group-hover:text-slate-900">{item.step}</span>
-                       <h4 className="text-lg md:text-xl font-medium text-slate-900 mb-2 tracking-tight">{item.title}</h4>
-                       <p className="text-slate-500 leading-relaxed font-normal text-sm md:text-base">{item.desc}</p>
-                    </div>
-                 ))}
-              </div>
-           </div>
-           </Reveal>
-        </section>
-
-        <section className="py-20 md:py-32 bg-slate-50 border-y border-slate-100 relative overflow-hidden z-10">
-           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] pointer-events-none">
-              <Quote className="w-[15rem] h-[15rem] md:w-[30rem] md:h-[30rem]" />
-           </div>
-           <Reveal>
-           <div className="max-w-4xl mx-auto px-4 md:px-6 text-center relative z-10">
-              <h2 className="text-xl sm:text-2xl md:text-4xl lg:text-5xl font-serif italic text-slate-900 mb-8 md:mb-10 leading-tight">
-                "Lexicon entirely changed how I present my experience. It bypassed the ATS black hole instantly, and the hiring manager specifically complimented the typography of my resume during the interview."
-              </h2>
-              <div className="flex items-center justify-center gap-3 md:gap-4">
-                 <div className="w-10 h-10 md:w-12 md:h-12 bg-slate-200 rounded-full flex items-center justify-center overflow-hidden">
-                    <span className="font-serif italic text-slate-500 text-sm md:text-base">SJ</span>
-                 </div>
-                 <div className="text-left">
-                    <p className="font-medium text-slate-900 tracking-tight text-sm md:text-base">Sarah Jenkins</p>
-                    <p className="text-xs md:text-sm text-slate-500">Senior Staff Engineer, Stripe</p>
-                 </div>
-              </div>
-           </div>
-           </Reveal>
-        </section>
-
-      </main>
-
-      <footer className="bg-[#FDFDFD] border-t border-slate-200/50 pt-12 md:pt-16 pb-6 md:pb-8">
-        <div className="max-w-[88rem] mx-auto px-4 md:px-6">
-          <div className="flex flex-col md:flex-row justify-between items-start gap-8 md:gap-10 mb-12 md:mb-16">
-            <div>
-              <div className="flex items-center gap-2 mb-3 md:mb-4">
-                <div className="w-6 h-6 rounded bg-slate-900 flex items-center justify-center">
-                  <span className="text-white font-serif italic text-xs leading-none pr-0.5">L</span>
-                </div>
-                <span className="font-semibold tracking-tight text-slate-900">Lexicon.</span>
-              </div>
-              <p className="text-slate-500 text-sm font-normal max-w-xs leading-relaxed">
-                The professional typesetting engine for modern software engineers.
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-10 md:gap-16 text-sm">
-              <div>
-                <h4 className="font-semibold text-slate-900 mb-3 md:mb-4 tracking-tight">Product</h4>
-                <ul className="space-y-2 md:space-y-3 text-slate-500">
-                  <li><a href="#features" className="hover:text-slate-900 transition-colors">Features</a></li>
-                  <li><a href="#workflow" className="hover:text-slate-900 transition-colors">Workflow</a></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-semibold text-slate-900 mb-3 md:mb-4 tracking-tight">Legal</h4>
-                <ul className="space-y-2 md:space-y-3 text-slate-500">
-                  <li><a href="#" className="hover:text-slate-900 transition-colors">Privacy Policy</a></li>
-                  <li><a href="#" className="hover:text-slate-900 transition-colors">Terms of Service</a></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-          
-          <div className="border-t border-slate-200/50 pt-6 md:pt-8 flex flex-col-reverse md:flex-row justify-between items-center gap-3 md:gap-4">
-            <div className="text-slate-400 text-xs md:text-sm">
-              © {new Date().getFullYear()} Lexicon Systems.
-            </div>
-            <div className="flex items-center gap-2">
-               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
-               <span className="text-slate-400 text-xs md:text-sm">All systems operational</span>
-            </div>
-          </div>
-        </div>
-      </footer>
-
-    </div>
+                {modalSubmitted && (
+                  <div className="mt-4 p-3.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-medium">
+                    Workspace initialized! Opening your Lexicon resume studio...
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 };
 

@@ -27,6 +27,12 @@
 }
 
 @layer utilities {
+  .font-display-tight {
+    font-family: 'Anton', sans-serif;
+    letter-spacing: 0.015em;
+    line-height: 0.94;
+  }
+
   /* Mobile bottom nav safe area */
   .pb-mobile-nav {
     padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));

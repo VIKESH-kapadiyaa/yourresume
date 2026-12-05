@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Download,
   FileText,
@@ -6,21 +7,21 @@ import {
   Layout,
   Target,
   History,
-  Maximize2,
   Cpu,
   Zap,
-  ShieldCheck,
   MousePointer2,
-  Printer,
   Sparkles,
   Upload,
   Eye,
   X,
-  Menu,
+  ChevronDown,
+  LogOut,
+  User,
 } from 'lucide-react';
 
 import LandingPage from './pages/LandingPage';
-import GlassCard from './components/ui/GlassCard';
+import AuthPage from './pages/AuthPage';
+import AdminPage from './pages/AdminPage';
 import PremiumButton from './components/ui/PremiumButton';
 import SidebarItem from './components/ui/SidebarItem';
 import ResumeOutput from './components/resume/ResumeOutput';
@@ -32,24 +33,89 @@ import ATSDiagnostics from './components/tabs/ATSDiagnostics';
 import VersionHistory from './components/tabs/VersionHistory';
 import SmartImport from './components/tabs/SmartImport';
 
+import SecurityWrapper from './components/ui/SecurityWrapper';
+import ProfilePage from './pages/ProfilePage';
+
 import useResumeStore from './store/useResumeStore';
+import useAdminStore from './store/useAdminStore';
+import { PDFDocument } from './components/resume/PDFDocument';
+import { pdf } from '@react-pdf/renderer';
+
+function getRouteFromPath(pathname) {
+  if (pathname === '/admin') return { view: 'admin', authMode: 'signin' };
+  if (pathname === '/login') return { view: 'auth', authMode: 'signin' };
+  if (pathname === '/signup') return { view: 'auth', authMode: 'signup' };
+  if (pathname === '/dashboard') return { view: 'dashboard', authMode: 'signin' };
+  if (pathname === '/profile') return { view: 'profile', authMode: 'signin' };
+  return { view: 'landing', authMode: 'signin' };
+}
 
 export default function App() {
-  const [view, setView] = useState('landing');
+  const [view, setView] = useState(() =>
+    typeof window !== 'undefined' ? getRouteFromPath(window.location.pathname).view : 'landing'
+  );
+  const [authMode, setAuthMode] = useState(() =>
+    typeof window !== 'undefined' ? getRouteFromPath(window.location.pathname).authMode : 'signin'
+  );
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('lexicon_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [activeTab, setActiveTab] = useState('content');
   const [isCompiling, setIsCompiling] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   const [showMobilePreview, setShowMobilePreview] = useState(false);
+  const [pageCapacity, setPageCapacity] = useState(0);
+  const [fitScale, setFitScale] = useState(1);
+  const [contentScale, setContentScale] = useState(1);
 
   const resumeData = useResumeStore(s => s.resumeData);
   const activeTemplate = useResumeStore(s => s.activeTemplate);
   const visual = useResumeStore(s => s.visual);
   const saveVersion = useResumeStore(s => s.saveVersion);
+  const versions = useResumeStore(s => s.versions);
+  const setResumeData = useResumeStore(s => s.setResumeData);
+  const updatePersonalInfo = useResumeStore(s => s.updatePersonalInfo);
+  const setActiveTemplate = useResumeStore(s => s.setActiveTemplate);
   const atsResults = useResumeStore(s => s.atsResults);
+  const adminConfig = useAdminStore(s => s.config);
+  const recordEvent = useAdminStore(s => s.recordEvent);
+
+  const navigateTo = useCallback((nextView, mode = null) => {
+    const pathMap = {
+      landing: '/',
+      dashboard: '/dashboard',
+      admin: '/admin',
+      profile: '/profile',
+      auth: mode === 'signup' ? '/signup' : '/login',
+    };
+    const nextPath = pathMap[nextView] || '/';
+    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    if (mode) setAuthMode(mode);
+    setView(nextView);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const route = getRouteFromPath(window.location.pathname);
+      setView(route.view);
+      setAuthMode(route.authMode);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Panel Resizing State
   const [sidebarWidth, setSidebarWidth] = useState(288); // 288px = w-72
-  const [previewWidth, setPreviewWidth] = useState(0);
+  const [previewWidth, setPreviewWidth] = useState(() =>
+    window.matchMedia('(max-width: 768px)').matches ? 0 : window.innerWidth * 0.45
+  );
 
   const sidebarRef = useRef(null);
   const previewRef = useRef(null);
@@ -57,18 +123,67 @@ export default function App() {
   // Mobile detection
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 768px)');
-    const handler = (e) => setIsMobile(e.matches);
-    setIsMobile(mq.matches);
+    const handler = (e) => {
+      setIsMobile(e.matches);
+      if (!e.matches) {
+        setPreviewWidth((prev) => (prev === 0 ? window.innerWidth * 0.45 : prev));
+      }
+    };
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
 
+
+
+  // Calculate fit scale based on available container width
   useEffect(() => {
-    // Set initial right panel width to 45% of viewport
-    if (!isMobile) {
-      setPreviewWidth(window.innerWidth * 0.45);
-    }
-  }, [isMobile]);
+    const calculateScale = () => {
+      if (!isMobile && previewRef.current) {
+        // Desktop has p-10 (40px on each side)
+        const availableWidth = previewRef.current.offsetWidth - 80;
+        setFitScale(availableWidth / 794);
+      } else if (isMobile) {
+        // Mobile container has px-4 (16px on each side)
+        const mobileContainer = document.getElementById('mobile-preview-container');
+        if (mobileContainer) {
+          const availableWidth = mobileContainer.offsetWidth - 32;
+          setFitScale(availableWidth / 794);
+        }
+      }
+    };
+    calculateScale();
+    // Re-calculate after a slight delay to ensure flex layouts have settled
+    const timer = setTimeout(calculateScale, 100);
+    window.addEventListener('resize', calculateScale);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', calculateScale);
+    };
+  }, [previewWidth, isMobile, showMobilePreview, view]);
+
+  // Measure content to calculate one-page auto-fit scale
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const measureArea = document.getElementById('resume-measure-area');
+      if (measureArea) {
+        // Measure the inner rendered resume height at 794px A4 width
+        const H = measureArea.firstElementChild?.scrollHeight || measureArea.scrollHeight;
+        const capacity = Math.round((H / 1123) * 100);
+        setPageCapacity(capacity);
+
+        if (H > 1123) {
+          // Strict scale to shrink overflowing content onto 1 A4 page
+          setContentScale(1123 / H);
+        } else if (H > 550 && H < 1070) {
+          // Auto-fill A4 page cleanly (~97% height) with no wasted bottom space
+          setContentScale(Math.min(1.18, 1090 / H));
+        } else {
+          setContentScale(1);
+        }
+      }
+    }, 400); // Allow fonts to settle
+    return () => clearTimeout(timer);
+  }, [resumeData, activeTemplate, visual]);
 
   const startSidebarResizer = useCallback((e) => {
     if (isMobile) return;
@@ -121,52 +236,212 @@ export default function App() {
   // Compilation simulation
   useEffect(() => {
     if (view === 'dashboard') {
-      setIsCompiling(true);
+      const startTimer = setTimeout(() => setIsCompiling(true), 0);
       const timer = setTimeout(() => setIsCompiling(false), 800);
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(startTimer);
+        clearTimeout(timer);
+      };
     }
   }, [resumeData, activeTemplate, view, visual]);
 
-  const handleExportDOCX = () => {
-    downloadDOCX(resumeData);
+  const triggerBlobDownload = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
-  if (view === 'landing') {
-    return <LandingPage onStart={() => setView('dashboard')} />;
+  const openPrintToPdfFallback = () => {
+    const previewEl = document.querySelector('#resume-measure-area');
+    if (!previewEl) return false;
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) return false;
+    const headStyles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((el) => el.outerHTML)
+      .join('\n');
+    const printScale = contentScale || 1;
+    win.document.write(`<!DOCTYPE html><html><head><title>${resumeData?.personalInfo?.fullName || 'Resume'}</title>${headStyles}<style>@page{size:A4;margin:0;}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}html,body{margin:0;padding:0;width:210mm;background:#fff;}.print-fit{width:${(100 / printScale).toFixed(2)}%;transform:scale(${printScale});transform-origin:top left;}</style></head><body><div class="print-fit">${previewEl.innerHTML}</div></body></html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 350);
+    return true;
+  };
+
+  const handleExportPDF = async () => {
+    // Non-dense templates (Two-Column, Top Banner, Swiss, etc.) export directly from the live template HTML
+    if (activeTemplate && activeTemplate !== 'dense') {
+      if (openPrintToPdfFallback()) {
+        recordEvent('pdfExports', 'Exported resume as PDF');
+        return;
+      }
+    }
+    try {
+      const safeName = String(resumeData?.personalInfo?.fullName || 'Resume').trim().replace(/\s+/g, '_') || 'Resume';
+      const blob = await pdf(<PDFDocument data={resumeData} visual={visual} scale={contentScale} />).toBlob();
+      triggerBlobDownload(blob, `${safeName}.pdf`);
+      recordEvent('pdfExports', 'Exported resume as PDF');
+    } catch (err) {
+      console.error('PDF engine failed, opening print-to-PDF fallback', err);
+      if (openPrintToPdfFallback()) return;
+      alert(`Failed to generate PDF: ${err?.message || 'Unknown error'}`);
+    }
+  };
+
+  const handleAuthSuccess = (signedInUser) => {
+    setUser(signedInUser);
+    try {
+      localStorage.setItem('lexicon_user', JSON.stringify(signedInUser));
+    } catch {
+      // Ignore storage errors
+    }
+    // New signups start on Smart Import; returning logins go straight to Master Content
+    setActiveTab(authMode === 'signup' ? 'import' : 'content');
+    navigateTo('dashboard');
+  };
+
+  const handleSignOut = () => {
+    setUser(null);
+    try {
+      localStorage.removeItem('lexicon_user');
+    } catch {
+      // Ignore storage errors
+    }
+    navigateTo('landing');
+  };
+
+  if (view === 'admin') {
+    return (
+      <AdminPage
+        user={user}
+        onExitAdmin={() => navigateTo('landing')}
+      />
+    );
   }
 
-  const tabs = [
+  if (adminConfig.maintenanceMode) {
+    return (
+      <div className="min-h-screen bg-[#FDFDFD] flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-12 h-12 rounded-2xl bg-[#1A1C1E] text-white flex items-center justify-center font-serif italic text-xl mb-5">
+          L
+        </div>
+        <h1 className="text-2xl font-display-tight uppercase text-[#1A1C1E] mb-2">Under Maintenance</h1>
+        <p className="text-sm text-[#5A6068] max-w-md">{adminConfig.maintenanceMessage}</p>
+      </div>
+    );
+  }
+
+  if (view === 'landing') {
+    return (
+      <LandingPage
+        onStart={() => navigateTo('dashboard')}
+        onSignIn={() => navigateTo('auth', 'signin')}
+        onSignUp={() => navigateTo('auth', 'signup')}
+      />
+    );
+  }
+
+  if (view === 'profile') {
+    return (
+      <ProfilePage
+        onBack={() => navigateTo('dashboard')}
+        user={user}
+        onUpdateUser={(nextUser) => {
+          setUser(nextUser);
+          try {
+            localStorage.setItem('lexicon_user', JSON.stringify(nextUser));
+          } catch {
+            // Ignore storage errors
+          }
+        }}
+        onSignOut={handleSignOut}
+        onSignIn={() => navigateTo('auth', 'signin')}
+        resumeData={resumeData}
+        activeTemplate={activeTemplate}
+        pageCapacity={pageCapacity}
+        versionsCount={versions.length}
+        visual={visual}
+        onUpdateRole={(roleVal) => updatePersonalInfo('role', roleVal)}
+        onRestoreBackup={(restoredData, restoredTemplate) => {
+          setResumeData(restoredData);
+          if (restoredTemplate) setActiveTemplate(restoredTemplate);
+        }}
+        onResetResume={() => {
+          setResumeData({
+            personalInfo: {
+              fullName: '',
+              role: '',
+              email: '',
+              phone: '',
+              location: '',
+              linkedin: '',
+              github: '',
+              website: '',
+              photo: '',
+              logo: '',
+            },
+            education: [],
+            summary: '',
+            experience: [],
+            projects: [],
+            skills: {},
+            achievements: [],
+            sectionOrder: ['summary', 'education', 'experience', 'projects', 'skills', 'achievements'],
+          });
+        }}
+      />
+    );
+  }
+
+  if (view === 'auth') {
+    return (
+      <AuthPage
+        initialMode={authMode}
+        onBack={() => navigateTo('landing')}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
+  const allTabs = [
     { id: 'import', icon: Upload, label: 'Smart Import' },
     { id: 'content', icon: FileText, label: 'Master Content' },
-    { id: 'ai', icon: Sparkles, label: 'AI LaTeX' },
     { id: 'templates', icon: Layout, label: 'Visual Engine' },
     { id: 'ats', icon: Target, label: 'ATS Diagnostics' },
     { id: 'history', icon: History, label: 'Version History' },
+    { id: 'ai', icon: Sparkles, label: 'AI LaTeX' },
   ];
+  const tabs = allTabs.filter((t) => adminConfig.features[t.id] !== false);
+  const currentTab = tabs.some((t) => t.id === activeTab) ? activeTab : tabs[0]?.id || 'content';
 
   return (
-    <div className="flex h-screen bg-[#f8f9fa] text-zinc-900 font-sans selection:bg-zinc-900 selection:text-white overflow-hidden">
+    <SecurityWrapper>
+      <div className="flex h-screen bg-[#F4F6F7] text-[#1A1C1E] font-sans selection:bg-[#58828B] selection:text-white overflow-hidden">
 
       {/* ── Desktop Sidebar ── */}
       {!isMobile && (
         <aside 
           ref={sidebarRef}
-          className="bg-white border-r border-zinc-200 h-screen flex flex-col p-6 z-20 shrink-0 relative"
+          className="bg-white border-r border-[#E8ECEF] h-screen flex flex-col p-6 z-20 shrink-0 relative"
           style={{ width: sidebarWidth }}
         >
           {/* Resizer Handle */}
           <div 
-            className="absolute right-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-zinc-300 z-50 transition-colors"
+            className="absolute right-0 top-0 w-1.5 h-full cursor-col-resize hover:bg-[#58828B]/30 z-50 transition-colors"
             onMouseDown={startSidebarResizer}
           />
 
-          <div className="flex items-center gap-3 mb-10 px-2 cursor-pointer" onClick={() => setView('landing')}>
-            <div className="w-10 h-10 bg-zinc-900 rounded-xl flex items-center justify-center shadow-xl rotate-3">
-              <Zap className="text-white w-6 h-6" />
+          <div className="flex items-center gap-3 mb-9 px-2 cursor-pointer group" onClick={() => navigateTo('landing')}>
+            <div className="w-10 h-10 bg-[#1A1C1E] group-hover:bg-[#58828B] transition-colors rounded-full flex items-center justify-center shadow-sm">
+              <span className="text-white font-serif italic text-lg leading-none pr-0.5">L</span>
             </div>
             <div>
-              <h1 className="text-lg font-black tracking-tighter leading-none">LEXICON</h1>
-              <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Architect Studio</span>
+              <h1 className="text-base font-bold tracking-tight leading-none text-[#1A1C1E]">Lexicon.</h1>
+              <span className="text-[10px] font-bold text-[#58828B] uppercase tracking-widest">Resume Studio</span>
             </div>
           </div>
 
@@ -183,23 +458,26 @@ export default function App() {
           </nav>
 
           <div className="mt-auto space-y-4">
-            <GlassCard className="p-4 bg-zinc-50 border-none">
-              <div className="flex items-center gap-3 mb-3">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span className="text-xs font-bold text-zinc-700">Enterprise Secure</span>
+            <button
+              type="button"
+              onClick={() => navigateTo('profile')}
+              className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-zinc-100 transition-colors text-left group cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                  {(user?.name || resumeData.personalInfo.fullName || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs font-bold truncate block max-w-[125px] text-zinc-900">
+                    {user?.name || resumeData.personalInfo.fullName || 'Your Resume'}
+                  </span>
+                  <span className="text-[10px] text-zinc-400 truncate block max-w-[125px]">
+                    {user?.email || 'Profile & Account'}
+                  </span>
+                </div>
               </div>
-              <p className="text-[10px] text-zinc-500 leading-relaxed">
-                Your data stays in-browser. Nothing is stored on any server.
-              </p>
-            </GlassCard>
-
-            <div className="flex items-center justify-between px-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-zinc-200 to-zinc-400 border border-white" />
-                <span className="text-xs font-bold truncate max-w-[120px]">{resumeData.personalInfo.fullName}</span>
-              </div>
-              <Settings className="w-4 h-4 text-zinc-400 hover:text-zinc-900 cursor-pointer transition-colors" />
-            </div>
+              <Settings className="w-4 h-4 text-zinc-400 group-hover:text-zinc-900 transition-colors shrink-0" />
+            </button>
           </div>
         </aside>
       )}
@@ -220,26 +498,27 @@ export default function App() {
               >
                 Save Version
               </PremiumButton>
-              <PremiumButton 
-                variant="primary" 
-                icon={Download} 
-                onClick={() => window.print()}
-                disabled={isCompiling}
-              >
-                Export PDF
-              </PremiumButton>
+              {adminConfig.features.exportPdf !== false && (
+                <PremiumButton
+                  variant="primary"
+                  icon={Download}
+                  onClick={handleExportPDF}
+                >
+                  Export PDF
+                </PremiumButton>
+              )}
             </div>
           </header>
         )}
 
         {/* Mobile Header */}
         {isMobile && (
-          <header className="h-14 bg-white/90 backdrop-blur-md border-b border-zinc-100 px-4 flex items-center justify-between sticky top-0 z-10">
-            <div className="flex items-center gap-2" onClick={() => setView('landing')}>
-              <div className="w-8 h-8 bg-zinc-900 rounded-lg flex items-center justify-center shadow-md rotate-3">
-                <Zap className="text-white w-4 h-4" />
+          <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#E8ECEF] px-4 flex items-center justify-between sticky top-0 z-10">
+            <div className="flex items-center gap-2" onClick={() => navigateTo('landing')}>
+              <div className="w-8 h-8 bg-[#1A1C1E] rounded-full flex items-center justify-center shadow-sm">
+                <span className="text-white font-serif italic text-sm leading-none pr-0.5">L</span>
               </div>
-              <span className="text-sm font-black tracking-tighter">LEXICON</span>
+              <span className="text-sm font-bold tracking-tight text-[#1A1C1E]">Lexicon.</span>
             </div>
             <div className="flex items-center gap-2">
               <button 
@@ -249,38 +528,52 @@ export default function App() {
               >
                 <History className="w-4 h-4" />
               </button>
-              <button 
-                onClick={() => window.print()}
-                disabled={isCompiling}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-bold active:bg-black transition-colors disabled:opacity-50"
-              >
-                <Download className="w-3.5 h-3.5" />
-                PDF
-              </button>
+              {adminConfig.features.exportPdf !== false && (
+                <button
+                  onClick={handleExportPDF}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-bold active:bg-black transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  PDF
+                </button>
+              )}
             </div>
           </header>
         )}
 
-        <div className={isMobile ? "p-4 max-w-4xl mx-auto" : "p-10 max-w-4xl mx-auto"}>
-          {activeTab === 'import' && (
-            <div className="space-y-8 animate-in fade-in duration-500">
-              <div>
-                <h2 className="text-2xl md:text-3xl font-black tracking-tight text-zinc-900 mb-2">Smart Import</h2>
-                <p className="text-zinc-400 text-sm">
-                  Have an existing resume? Upload it and AI will extract all your details into the editor.
-                  Or start fresh from the <button onClick={() => setActiveTab('content')} className="text-zinc-900 font-bold underline underline-offset-2 hover:text-indigo-600 transition-colors">Master Content</button> tab.
-                </p>
-              </div>
-              <div className="bg-white rounded-2xl border border-zinc-200 p-4 md:p-8 shadow-sm">
-                <SmartImport onComplete={() => setActiveTab('content')} />
-              </div>
-            </div>
-          )}
-          {activeTab === 'content' && <MasterContent />}
-          {activeTab === 'ai' && <AIPrecision />}
-          {activeTab === 'templates' && <VisualEngine />}
-          {activeTab === 'ats' && <ATSDiagnostics />}
-          {activeTab === 'history' && <VersionHistory />}
+        <div className={isMobile ? "p-4 max-w-4xl mx-auto" : "p-8 lg:p-10 max-w-4xl mx-auto"}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentTab}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {currentTab === 'import' && (
+                <div className="space-y-6">
+                  <div>
+                    <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
+                      Step 01 • Resume Parser
+                    </span>
+                    <h2 className="font-display-tight text-3xl md:text-4xl uppercase tracking-tight text-[#1A1C1E] mb-2">Smart Import</h2>
+                    <p className="text-[#5A6068] text-sm">
+                      Have an existing resume? Upload it and AI will extract all your details into the editor.
+                      Or start fresh from the <button onClick={() => setActiveTab('content')} className="text-[#1A1C1E] font-bold underline underline-offset-2 hover:text-[#58828B] transition-colors cursor-pointer">Master Content</button> tab.
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-[1.75rem] border border-[#E8ECEF] p-5 md:p-8 shadow-xs">
+                    <SmartImport onComplete={() => setActiveTab('content')} />
+                  </div>
+                </div>
+              )}
+              {currentTab === 'content' && <MasterContent />}
+              {currentTab === 'templates' && <VisualEngine />}
+              {currentTab === 'ats' && <ATSDiagnostics />}
+              {currentTab === 'history' && <VersionHistory />}
+              {currentTab === 'ai' && <AIPrecision />}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
 
@@ -288,7 +581,7 @@ export default function App() {
       {!isMobile && (
         <aside 
           ref={previewRef}
-          className="hidden xl:flex bg-[#ebecec] flex-col p-10 relative overflow-hidden shrink-0"
+          className="hidden xl:flex bg-[#EEF3F4] flex-col relative overflow-hidden shrink-0"
           style={{ width: previewWidth ? previewWidth : '45%' }}
         >
           {/* Resizer Handle */}
@@ -297,7 +590,7 @@ export default function App() {
             onMouseDown={startPreviewResizer}
           />
 
-          <div className="flex justify-between items-center mb-6 px-4">
+          <div className="flex justify-between items-center px-8 pt-8 pb-4 shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
                 <Cpu className={`w-4 h-4 ${isCompiling ? 'text-indigo-600 animate-spin' : 'text-zinc-400'}`} />
@@ -309,37 +602,42 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button className="p-2 hover:bg-white rounded-lg transition-colors"><Maximize2 className="w-4 h-4 text-zinc-400" /></button>
-              <button className="p-2 hover:bg-white rounded-lg transition-colors"><Printer className="w-4 h-4 text-zinc-400" /></button>
+              {pageCapacity > 0 && (
+                <div className={`px-3 py-1.5 rounded-lg border text-xs font-bold ${
+                  pageCapacity > 100 
+                    ? 'bg-red-50 border-red-200 text-red-600' 
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                }`}>
+                  Capacity: {pageCapacity}%
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto scrollbar-hide px-4 pb-12">
-            {/* Live Resume Preview (Strict A4 Aspect Ratio) */}
+          <div className="flex-1 w-full overflow-y-auto overflow-x-hidden flex justify-center items-start pb-20 custom-scrollbar">
+            
+            {/* Live Resume Preview (Responsive Width, Infinite Height) */}
             <div
               id="resume-print-area"
-              className={`mx-auto bg-white shadow-2xl transition-all duration-700 origin-top ${
+              className={`bg-white shadow-2xl transition-all duration-700 origin-top mt-4 ${
                 isCompiling ? 'opacity-40 blur-sm scale-[0.98]' : 'opacity-100 blur-0 scale-100'
               }`}
               style={{ 
-                width: '100%', 
-                aspectRatio: '210 / 297',
-                transformStyle: 'preserve-3d', 
-                overflow: 'hidden' 
+                width: '794px',
+                minHeight: '1123px', // Standard A4 min height
+                zoom: fitScale, // Viewport responsiveness
+                overflow: 'hidden' // Force 1 page visually
               }}
             >
-              <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
+              <div style={{
+                width: `${(100 / contentScale)}%`,
+                transform: `scale(${contentScale})`,
+                transformOrigin: 'top left',
+                height: '100%'
+              }}>
+                <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
+              </div>
             </div>
-          </div>
-
-          {/* Floating Tooltip */}
-          <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-zinc-900/90 backdrop-blur-md px-6 py-3 rounded-2xl shadow-2xl text-white border border-white/10">
-            <MousePointer2 className="w-4 h-4 text-amber-400" />
-            <span className="text-xs font-bold tracking-tight">
-              {activeTab === 'ats' && atsResults
-                ? `ATS Results — ${atsResults.aiAnalysis?.overallScore || 0}% Score`
-                : `Live Preview — ${activeTemplate === 'dense' ? 'Dense Academic' : activeTemplate}`}
-            </span>
           </div>
         </aside>
       )}
@@ -411,20 +709,27 @@ export default function App() {
             </div>
 
             {/* Sheet content — resume preview */}
-            <div className="overflow-y-auto overflow-x-hidden h-full pb-20 px-4 pt-4">
+            <div id="mobile-preview-container" className="overflow-y-auto overflow-x-hidden h-full pb-20 px-4 pt-4 relative">
               <div
                 id="resume-print-area-mobile"
                 className={`mx-auto bg-white shadow-2xl transition-all duration-500 origin-top ${
                   isCompiling ? 'opacity-40 blur-sm scale-[0.98]' : 'opacity-100 blur-0 scale-100'
                 }`}
                 style={{ 
-                  width: '100%',
-                  maxWidth: '500px',
-                  aspectRatio: '210 / 297',
-                  overflow: 'hidden' 
+                  width: '794px',
+                  minHeight: '1123px',
+                  zoom: fitScale,
+                  overflow: 'hidden'
                 }}
               >
-                <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
+                <div style={{
+                  width: `${(100 / contentScale)}%`,
+                  transform: `scale(${contentScale})`,
+                  transformOrigin: 'top left',
+                  height: '100%'
+                }}>
+                  <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
+                </div>
               </div>
             </div>
           </div>
@@ -432,7 +737,13 @@ export default function App() {
       )}
 
       {/* ── Dedicated Print Container (Hidden on screen) ── */}
-      <div id="print-only-resume" className="hidden">
+      {/* We no longer need this as we use @react-pdf/renderer directly */}
+
+      {/* Hidden Measurement Area for True Content Height */}
+      <div 
+        style={{ width: '794px', height: 0, overflow: 'hidden', position: 'fixed', top: 0, left: '-9999px', visibility: 'hidden', pointerEvents: 'none' }}
+        id="resume-measure-area"
+      >
         <ResumeOutput data={resumeData} template={activeTemplate} visual={visual} />
       </div>
 
@@ -440,64 +751,37 @@ export default function App() {
       <style>{`
         .premium-input {
           width: 100%;
-          background-color: white;
-          border: 1px solid #e4e4e7;
+          background-color: #FFFFFF;
+          border: 1px solid #E2E6E8;
           border-radius: 12px;
-          padding: 10px 16px;
-          font-size: 14px;
+          padding: 10px 14px;
+          font-size: 13.5px;
+          color: #1A1C1E;
           transition: all 0.2s;
           outline: none;
         }
         .premium-input:focus {
-          border-color: #18181b;
-          box-shadow: 0 0 0 4px rgba(244, 244, 245, 1);
+          border-color: #58828B;
+          box-shadow: 0 0 0 3px rgba(88, 130, 139, 0.14);
         }
         .premium-input:hover {
-          border-color: #d4d4d8;
+          border-color: #CBD2D6;
         }
         .scrollbar-hide::-webkit-scrollbar { display: none; }
         .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
         @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
         .animate-in { animation: fade-in 0.5s ease-out; }
         
-        @page {
-          size: A4 portrait;
-          margin: 0;
-        }
-        @media print {
-          body {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            background: white !important;
-          }
-          /* Hide all UI elements */
-          aside, main, header, button, nav, .absolute, .fixed {
-            display: none !important;
-          }
-          /* Strip all CSS layout constraints from the HTML/Body/Root hierarchy */
-          html, body, #root, .h-screen, .overflow-hidden {
-            height: auto !important;
-            width: auto !important;
-            overflow: visible !important;
-            position: static !important;
-            display: block !important;
-          }
-          /* Ensure the dedicated print area is perfectly sized to A4 and at the top */
-          #print-only-resume {
-            display: block !important;
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 210mm !important;
-            height: 297mm !important;
+          @page {
+            size: A4 portrait;
             margin: 0 !important;
-            padding: 0 !important;
-            box-shadow: none !important;
-            transform: none !important;
-            overflow: hidden !important;
-            background: white !important;
           }
-        }
+          body { margin: 0 !important; padding: 0 !important; }
+          @media print {
+            body {
+              display: none !important;
+            }
+          }
 
         @media (max-width: 768px) {
           .premium-input {
@@ -507,5 +791,6 @@ export default function App() {
         }
       `}</style>
     </div>
+    </SecurityWrapper>
   );
 }
