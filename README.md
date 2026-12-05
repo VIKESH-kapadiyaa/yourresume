@@ -1,16 +1,69 @@
-# React + Vite
+# Lexicon. Resume Studio
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An AI-powered, ATS-optimized resume builder and editor built with React, Vite, Tailwind CSS, Zustand, and `@react-pdf/renderer`.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Smart Resume Import (PDF, DOCX, TXT, JSON, LaTeX)**
+  - Coordinate-aware local PDF/DOCX parser (`localResumeParser.js` & `fileParser.js`) that preserves visual section order, multi-line bullets, education tables, categorized skills, and embedded profile photos/logos.
+  - SHA-256 import caching and optional AI refinement via NVIDIA API.
+- **Master Content Editor & Photo/Logo Studio**
+  - Edit personal details, clickable short links (`LinkedIn | GitHub | Website`), summary, education, experience, projects, skills, and achievements with live A4 preview.
+  - Adjust profile photo size, zoom, shape (`Square`, `Rounded`, `Circle`), header position (`Left` / `Right`), crop focus, and optional header logo.
+- **Visual Engine — 110+ Free Resume Templates**
+  - Categorized, searchable template gallery (`src/data/templatesCatalog.js`) across 10 structural layouts (*Dense Academic*, *Two-Column Left/Right Sidebar*, *Top Banner*, *Minimalist Swiss*, *Tech Grid*, *Executive*, *Oxford Academic*, *Apex*, *Classic*) and 11 color/typography presets.
+- **AI Copilot & LaTeX Suite**
+  - **AI Suggestions Copilot:** Analyzes your resume for a target role and provides improvement cards with **1-click Auto-Apply** or **Edit Manually**.
+  - **AI Prompt & LaTeX Editor:** Separate prompt-to-LaTeX generator alongside a syntax-highlighted LaTeX editor with fullscreen mode and two-way sync.
+- **ATS Diagnostics & Version History**
+  - Local + AI ATS scoring against target job descriptions and local version snapshots.
+- **A4 Auto-Fit & PDF Export**
+  - Live A4 scaling and clean PDF export with clickable hyperlinks (`@react-pdf/renderer` + full-style Print-to-PDF support).
+- **Dedicated Profile & Admin Pages**
+  - `/profile` page for account details and `.json` resume backup/restore; `/admin` panel for feature toggles and maintenance mode.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## Project Structure
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```text
+src/
+├── components/
+│   ├── resume/        # DenseResumeTemplate, ResumeOutput, PDFDocument
+│   ├── tabs/          # SmartImport, MasterContent, VisualEngine, ATSDiagnostics, VersionHistory, AIPrecision, LaTeXEditorModal
+│   └── ui/            # GlassCard, InputWrapper, PremiumButton, SecurityWrapper, SidebarItem
+├── constants/         # App constants & endpoints
+├── data/              # 110+ templates catalog (templatesCatalog.js)
+├── pages/             # LandingPage, AuthPage, ProfilePage, AdminPage
+├── store/             # Zustand stores (useResumeStore, useAdminStore)
+└── utils/             # aiClient, atsScoring, fileParser, latexParser, localResumeParser
+api/
+└── ai.js              # Serverless AI proxy endpoint (Vercel)
+```
+
+---
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Create a `.env` file in the project root:
+   ```env
+   VITE_NVIDIA_API_KEYS=nvapi-your-key-here
+   ```
+
+3. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+
+4. **Build for production:**
+   ```bash
+   npm run build
+   ```

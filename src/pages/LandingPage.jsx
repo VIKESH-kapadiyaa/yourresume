@@ -176,7 +176,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Can I switch templates without rewriting my resume?',
-    a: 'Yes. All 5 templates, accent colors, and font settings share the same underlying resume data, so switching designs updates your live preview instantaneously.',
+    a: 'Yes. All 110+ templates, accent colors, and font settings share the same underlying resume data, so switching designs updates your live preview instantaneously.',
   },
   {
     q: 'How does AI Bullet Polishing & LaTeX Studio work?',
@@ -708,7 +708,7 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
                   MILESTONES
                 </h2>
                 <p className="text-[#5A6068] text-[13px] leading-relaxed mt-2.5 max-w-[280px]">
-                  5 precision templates &amp; live editing. Choose according to your career goals and target role.
+                  110+ free templates &amp; live editing. Choose according to your career goals and target role.
                 </p>
               </div>
 
@@ -1127,7 +1127,7 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
               <div>
                 <span className="inline-block text-[10px] font-bold uppercase tracking-widest text-[#58828B] bg-[#EEF3F4] px-3 py-1 rounded-full mb-2">
-                  5 Precision Templates
+                  100+ Free Templates
                 </span>
                 <h2 className="font-display-tight text-[#1A1C1E] text-[2rem] sm:text-[2.5rem] uppercase leading-[0.95]">
                   SWITCH LAYOUTS IN ONE CLICK
@@ -1140,7 +1140,7 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
                 onClick={onStart}
                 className="self-start md:self-auto bg-[#1A1C1E] hover:bg-[#58828B] text-white text-[11px] font-bold uppercase tracking-wider px-5 py-2.5 rounded-full transition-colors cursor-pointer"
               >
-                Explore All 5 Templates
+                Explore All 110+ Templates
               </motion.button>
             </div>
 
@@ -1164,7 +1164,7 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
             <PerspectiveReveal delay={0.05} className="lg:col-span-5 grid grid-cols-2 gap-4">
               {[
                 { value: `${maxUploadMB} MB`, label: 'Max Upload', sub: 'PDF, DOCX & TXT' },
-                { value: '5', label: 'Templates', sub: 'Instant layout switch' },
+                { value: '110+', label: 'Templates', sub: 'Instant layout switch' },
                 { value: '0–100', label: 'ATS Score', sub: 'Keyword & metric audit' },
                 { value: '1-PAGE', label: 'Auto-Fit', sub: 'PDF & DOCX export' },
               ].map((stat) => (
