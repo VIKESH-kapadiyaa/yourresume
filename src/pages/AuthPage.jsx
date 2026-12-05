@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, User, CheckCircle2 } from 'lucide-react';
 import useAdminStore from '../store/useAdminStore';
 import { supabase, syncUserProfile } from '../lib/supabase';
 
 const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
-  const [mode, setMode] = useState(initialMode); // 'signin' | 'signup'
+  const [mode, setMode] = useState(initialMode); // 'signin' | 'signup' | 'forgot' | 'recovery'
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -14,8 +14,14 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
   const footerBranding = useAdminStore((s) => s.config.landing.footerBranding);
   const isSignUp = mode === 'signup';
+  const isForgot = mode === 'forgot';
+  const isRecovery = mode === 'recovery';
 
   const handleGoogleAuth = async () => {
     setError('');
@@ -47,6 +53,59 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
     const trimmedEmail = email.trim();
     const trimmedName = fullName.trim();
 
+    if (isForgot) {
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        setError('Please enter your account email address.');
+        return;
+      }
+      if (!supabase) {
+        setError('Supabase is not configured. Check your .env keys.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+          redirectTo: `${window.location.origin}/login`,
+        });
+        if (resetErr) throw resetErr;
+        setInfo('Password reset link sent! Please check your email inbox.');
+      } catch (err) {
+        setError(err?.message || 'Could not send reset link.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (isRecovery) {
+      if (password.length < 6) {
+        setError('New password must be at least 6 characters.');
+        return;
+      }
+      if (!supabase) {
+        setError('Supabase is not configured.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const { data, error: updErr } = await supabase.auth.updateUser({ password });
+        if (updErr) throw updErr;
+        const supaUser = data?.user;
+        const nextUser = {
+          id: supaUser?.id,
+          name: supaUser?.user_metadata?.full_name || supaUser?.email?.split('@')[0] || 'User',
+          email: supaUser?.email || '',
+          signedInAt: new Date().toISOString(),
+        };
+        if (onAuthSuccess) onAuthSuccess(nextUser);
+      } catch (err) {
+        setError(err?.message || 'Could not update password.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     if (isSignUp && !trimmedName) {
       setError('Please enter your full name.');
       return;
@@ -67,11 +126,14 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
           const { data, error: signUpErr } = await supabase.auth.signUp({
             email: trimmedEmail,
             password,
-            options: { data: { full_name: trimmedName } },
+            options: {
+              data: { full_name: trimmedName },
+              emailRedirectTo: `${window.location.origin}/dashboard`,
+            },
           });
           if (signUpErr) throw signUpErr;
           if (data?.user && !data?.session) {
-            setInfo('Account created! Please check your email inbox to confirm your account, then sign in.');
+            setInfo('Account created! Check your email to confirm your account, or disable "Confirm email" in Supabase Auth settings for instant login.');
             setMode('signin');
             setLoading(false);
             return;
@@ -297,45 +359,64 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
                   )}
                 </AnimatePresence>
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5A6068] mb-1.5">
-                    Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-[#58828B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full pl-10 pr-4 py-3 bg-[#F4F6F7] rounded-xl text-sm text-[#1A1C1E] outline-none focus:bg-white focus:ring-2 focus:ring-[#58828B] transition-all"
-                    />
+                {!isRecovery && (
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5A6068] mb-1.5">
+                      Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-[#58828B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full pl-10 pr-4 py-3 bg-[#F4F6F7] rounded-xl text-sm text-[#1A1C1E] outline-none focus:bg-white focus:ring-2 focus:ring-[#58828B] transition-all"
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5A6068] mb-1.5">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#58828B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-10 pr-10 py-3 bg-[#F4F6F7] rounded-xl text-sm text-[#1A1C1E] outline-none focus:bg-white focus:ring-2 focus:ring-[#58828B] transition-all"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6068] hover:text-[#1A1C1E] cursor-pointer"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                {!isForgot && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5A6068]">
+                        {isRecovery ? 'New Password' : 'Password'}
+                      </label>
+                      {mode === 'signin' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMode('forgot');
+                            setError('');
+                            setInfo('');
+                          }}
+                          className="text-[11px] font-bold text-[#58828B] hover:underline cursor-pointer"
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#58828B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full pl-10 pr-10 py-3 bg-[#F4F6F7] rounded-xl text-sm text-[#1A1C1E] outline-none focus:bg-white focus:ring-2 focus:ring-[#58828B] transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5A6068] hover:text-[#1A1C1E] cursor-pointer"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {error && (
                   <div className="bg-[#FBF2F4] text-[#A85D50] text-xs font-semibold rounded-xl px-4 py-2.5">
@@ -354,9 +435,31 @@ const AuthPage = ({ initialMode = 'signin', onBack, onAuthSuccess }) => {
                   disabled={loading}
                   className="w-full py-3.5 bg-[#1A1C1E] hover:bg-[#58828B] text-white rounded-full text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer mt-2 disabled:opacity-50"
                 >
-                  {loading ? 'Please wait...' : (isSignUp ? 'Create Account' : 'Sign In')}
+                  {loading
+                    ? 'Please wait...'
+                    : isForgot
+                      ? 'Send Reset Link'
+                      : isRecovery
+                        ? 'Update Password'
+                        : isSignUp
+                          ? 'Create Account'
+                          : 'Sign In'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
+
+                {(isForgot || isRecovery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('signin');
+                      setError('');
+                      setInfo('');
+                    }}
+                    className="w-full text-center text-xs font-bold text-[#5A6068] hover:text-[#1A1C1E] pt-1 cursor-pointer"
+                  >
+                    ← Back to Sign In
+                  </button>
+                )}
               </form>
             </div>
           </div>

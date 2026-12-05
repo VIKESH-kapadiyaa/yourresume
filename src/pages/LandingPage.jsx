@@ -24,6 +24,68 @@ import {
 import useResumeStore from '../store/useResumeStore';
 import useAdminStore from '../store/useAdminStore';
 import { TEMPLATES_CATALOG, TEMPLATE_CATEGORIES } from '../data/templatesCatalog';
+import ResumeOutput from '../components/resume/ResumeOutput';
+
+const SAMPLE_RESUME_DATA = {
+  personalInfo: {
+    fullName: 'Aarav Sharma',
+    role: 'Senior Full-Stack Engineer',
+    email: 'aarav.sharma@example.com',
+    phone: '+91-98100-45210',
+    location: 'Bengaluru, India',
+    linkedin: 'linkedin.com/in/aarav-sharma',
+    github: 'github.com/aaravsharma',
+    website: 'aaravsharma.dev',
+    photo: '',
+    logo: '',
+  },
+  summary: 'Full-Stack Software Engineer with 4+ years of experience building scalable React, Next.js, and Node.js cloud platforms serving 500K+ monthly active users.',
+  education: [
+    { id: 'e1', year: '2021', degree: 'B.Tech, Computer Science & Engineering', school: 'NIT Surathkal', grade: '8.9 CGPA' },
+  ],
+  experience: [
+    {
+      id: 'x1',
+      role: 'Senior Software Engineer',
+      company: 'NovaCloud Systems',
+      dates: 'Jan 2023 - Present',
+      bullets: [
+        'Architected a distributed React + TypeScript analytics dashboard, cutting p95 page load latency by 42%.',
+        'Led migration of 14 microservices to Node.js and PostgreSQL, supporting 3x traffic growth with 99.98% uptime.',
+      ],
+    },
+    {
+      id: 'x2',
+      role: 'Software Engineer',
+      company: 'FinEdge Labs',
+      dates: 'Jul 2021 - Dec 2022',
+      bullets: [
+        'Built real-time KYC verification workflows integrated with REST APIs, reducing onboarding drop-off by 28%.',
+        'Automated CI/CD test pipelines in GitHub Actions, lowering production regressions by 35%.',
+      ],
+    },
+  ],
+  projects: [
+    {
+      id: 'p1',
+      name: 'PulseMetrics AI',
+      technologies: 'Next.js, Tailwind CSS, Supabase, Python',
+      bullets: [
+        'Engineered an AI log anomaly detector processing 50K+ events/min with real-time Slack alerting.',
+      ],
+    },
+  ],
+  skills: {
+    Languages: 'TypeScript, JavaScript, Python, SQL',
+    Frontend: 'React, Next.js, Tailwind CSS, Zustand',
+    'Backend & Cloud': 'Node.js, PostgreSQL, Supabase, AWS, Docker',
+  },
+  achievements: [
+    'Winner, National FinTech Hackathon 2023 (1st among 420 teams).',
+    'AWS Certified Solutions Architect – Associate.',
+  ],
+  sectionOrder: ['summary', 'education', 'experience', 'projects', 'skills', 'achievements'],
+};
 
 const ROLE_DATA = {
   'TECH & AI': {
@@ -256,35 +318,24 @@ const TiltTemplateCard = ({ tpl, onClick }) => {
       onClick={onClick}
       className={`group rounded-[1.5rem] bg-gradient-to-b ${tpl.backdrop} p-4 pt-5 flex flex-col justify-between cursor-pointer hover:shadow-lg transition-shadow h-full`}
     >
-      <div className="bg-white rounded-xl p-3.5 h-36 shadow-xs flex flex-col justify-between group-hover:-translate-y-1 transition-transform">
-        <div>
-          {tpl.headerStyle === 'left-bar' ? (
-            <div className="pl-2 border-l-4" style={{ borderColor: tpl.accent }}>
-              <div className="h-2.5 w-20 bg-[#1A1C1E] rounded-full" />
-              <div className="h-1.5 w-12 bg-gray-300 rounded-full mt-1" />
-            </div>
-          ) : tpl.headerStyle === 'double-rule' ? (
-            <div className="text-center pb-2 border-b-2 border-double border-[#1A1C1E]">
-              <div className="h-2.5 w-20 bg-[#1A1C1E] rounded-full mx-auto" />
-              <div className="h-1.5 w-14 bg-gray-300 rounded-full mx-auto mt-1" />
-            </div>
-          ) : (
-            <div className="pb-2 border-b" style={{ borderColor: tpl.accent }}>
-              <div className="h-2.5 w-24 bg-[#1A1C1E] rounded-full" />
-              <div className="h-1.5 w-14 bg-gray-300 rounded-full mt-1" />
-            </div>
-          )}
-
-          <div className="mt-3 space-y-1.5">
-            <div className="h-1.5 w-full bg-gray-200 rounded-full" />
-            <div className="h-1.5 w-5/6 bg-gray-200 rounded-full" />
-            <div className="h-1.5 w-4/5 bg-gray-200 rounded-full" />
+      <div className="bg-white rounded-xl overflow-hidden h-44 shadow-xs relative group-hover:-translate-y-1 transition-transform border border-black/5">
+        {tpl.visual ? (
+          <div className="w-[794px] origin-top-left pointer-events-none" style={{ transform: 'scale(0.24)' }}>
+            <ResumeOutput data={SAMPLE_RESUME_DATA} template={tpl.id} visual={tpl.visual} isMock />
           </div>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <span className="h-2 w-8 rounded-full" style={{ backgroundColor: tpl.accent }} />
-          <span className="h-2 w-10 bg-gray-100 rounded-full" />
+        ) : (
+          <div className="p-3.5 h-full flex flex-col justify-between">
+            <div className="h-2.5 w-20 bg-[#1A1C1E] rounded-full" />
+            <div className="space-y-1.5">
+              <div className="h-1.5 w-full bg-gray-200 rounded-full" />
+              <div className="h-1.5 w-4/5 bg-gray-200 rounded-full" />
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center pb-2.5">
+          <span className="bg-white text-[#1A1C1E] text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow">
+            Preview Template
+          </span>
         </div>
       </div>
 
@@ -301,7 +352,7 @@ const TiltTemplateCard = ({ tpl, onClick }) => {
   );
 };
 
-const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () => {} }) => {
+const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () => {}, isAuthenticated = false }) => {
   const [selectedRole, setSelectedRole] = useState('TECH & AI');
   const [activeStudioTab, setActiveStudioTab] = useState('import');
   const [atsPreset, setAtsPreset] = useState('Frontend');
@@ -309,16 +360,11 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
   const [isPolished, setIsPolished] = useState(true);
   const [previewColor, setPreviewColor] = useState('#58828B');
   const [previewFont, setPreviewFont] = useState('Inter');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalBadge, setModalBadge] = useState('Lexicon Studio');
-  const [quickName, setQuickName] = useState('');
-  const [quickRole, setQuickRole] = useState('');
-  const [modalSubmitted, setModalSubmitted] = useState(false);
+  const [previewTemplate, setPreviewTemplate] = useState(null);
   const [openFaq, setOpenFaq] = useState(0);
   const [landingTplCat, setLandingTplCat] = useState('All');
   const [landingTplCount, setLandingTplCount] = useState(10);
 
-  const updatePersonalInfo = useResumeStore((s) => s.updatePersonalInfo);
   const setVisual = useResumeStore((s) => s.setVisual);
   const setActiveTemplate = useResumeStore((s) => s.setActiveTemplate);
   const maxUploadMB = useAdminStore((s) => s.config.upload.maxUploadMB);
@@ -354,25 +400,12 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
     mouseY.set(0);
   };
 
-  const openEditorModal = (contextTitle = 'Lexicon Studio') => {
-    setModalBadge(contextTitle);
-    setModalSubmitted(false);
-    setModalOpen(true);
-  };
-
-  const closeEditorModal = () => {
-    setModalOpen(false);
-  };
-
-  const handleQuickStart = (e) => {
-    e.preventDefault();
-    if (quickName.trim()) updatePersonalInfo('fullName', quickName.trim());
-    if (quickRole.trim()) updatePersonalInfo('role', quickRole.trim());
-    setModalSubmitted(true);
-    setTimeout(() => {
-      setModalOpen(false);
-      onStart();
-    }, 700);
+  const openEditorModal = () => {
+    if (!isAuthenticated) {
+      onSignUp();
+      return;
+    }
+    onStart();
   };
 
   return (
@@ -1188,27 +1221,18 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
                         name: tpl.name,
                         category: tpl.variant,
                         backdrop: backdrops[idx % backdrops.length],
-                        headerStyle:
-                          tpl.layout === 'executive'
-                            ? 'left-bar'
-                            : tpl.layout === 'academic'
-                              ? 'double-rule'
-                              : tpl.layout === 'apex'
-                                ? 'bold-center'
-                                : 'center-line',
                         accent: tpl.accentColor,
+                        visual: {
+                          accentColor: tpl.accentColor,
+                          fontFamily: tpl.fontFamily,
+                          fontSize: tpl.fontSize,
+                        },
                       };
                       return (
                         <PerspectiveReveal key={tpl.id} delay={(idx % 5) * 0.04}>
                           <TiltTemplateCard
                             tpl={cardTpl}
-                            onClick={() => {
-                              setActiveTemplate(tpl.id);
-                              setVisual('accentColor', tpl.accentColor);
-                              setVisual('fontFamily', tpl.fontFamily);
-                              setVisual('fontSize', tpl.fontSize);
-                              openEditorModal(tpl.name);
-                            }}
+                            onClick={() => setPreviewTemplate(tpl)}
                           />
                         </PerspectiveReveal>
                       );
@@ -1694,89 +1718,76 @@ const LandingPage = ({ onStart = () => {}, onSignIn = () => {}, onSignUp = () =>
           </footer>
         </main>
 
-        {/* Interactive Live Resume Quick-Preview Modal */}
+        {/* Read-Only Sample Template Preview Modal (No direct dashboard bypass) */}
         <AnimatePresence>
-          {modalOpen && (
+          {previewTemplate && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
-              onClick={closeEditorModal}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+              onClick={() => setPreviewTemplate(null)}
             >
               <motion.div
-                initial={{ opacity: 0, scale: 0.94, y: 16 }}
+                initial={{ opacity: 0, scale: 0.95, y: 14 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 10 }}
-                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-white w-full max-w-lg rounded-[1.75rem] p-6 sm:p-8 shadow-2xl relative"
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-[#F4F6F7] w-full max-w-4xl max-h-[90vh] rounded-[1.75rem] shadow-2xl relative flex flex-col overflow-hidden"
                 onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  onClick={closeEditorModal}
-                  className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[#F4F6F7] hover:bg-[#E8ECEF] flex items-center justify-center text-gray-700 transition cursor-pointer"
-                  aria-label="Close modal"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-
-                <div className="inline-flex items-center gap-2 bg-[#F4C7CE]/40 text-[#1A1C1E] text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">
-                  <span className="w-2 h-2 rounded-full bg-[#58828B]"></span>
-                  <span>{modalBadge}</span>
-                </div>
-
-                <h3 className="font-display-tight text-3xl text-[#1A1C1E] uppercase">START EDITING YOUR RESUME</h3>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1.5">
-                  Enter your target role below to initialize your tailored Lexicon workspace.
-                </p>
-
-                <form onSubmit={handleQuickStart} className="mt-5 space-y-4">
+                <div className="bg-white border-b border-[#E8ECEF] px-6 py-4 flex items-center justify-between gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={quickName}
-                      onChange={(e) => setQuickName(e.target.value)}
-                      placeholder="e.g. Alex Morgan"
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#58828B]"
-                    />
+                    <div className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#58828B]">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: previewTemplate.accentColor }} />
+                      {previewTemplate.variant} • {previewTemplate.fontFamily}
+                    </div>
+                    <h3 className="font-display-tight text-2xl text-[#1A1C1E] uppercase leading-none mt-1">
+                      {previewTemplate.name}
+                    </h3>
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Target Job Title</label>
-                    <input
-                      type="text"
-                      required
-                      value={quickRole}
-                      onChange={(e) => setQuickRole(e.target.value)}
-                      placeholder="e.g. Senior Product Designer"
-                      className="w-full px-4 py-2.5 rounded-xl bg-[#F4F6F7] text-sm focus:outline-none focus:ring-2 focus:ring-[#58828B]"
-                    />
-                  </div>
-                  <div className="pt-2 flex items-center justify-end gap-2.5">
+
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={closeEditorModal}
-                      className="px-5 py-2.5 rounded-full text-xs font-semibold text-gray-600 hover:bg-[#F4F6F7] transition cursor-pointer"
+                      onClick={() => {
+                        setActiveTemplate(previewTemplate.id);
+                        setVisual('accentColor', previewTemplate.accentColor);
+                        setVisual('fontFamily', previewTemplate.fontFamily);
+                        setVisual('fontSize', previewTemplate.fontSize);
+                        setPreviewTemplate(null);
+                        onStart();
+                      }}
+                      className="px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#1A1C1E] hover:bg-[#58828B] text-white transition cursor-pointer"
                     >
-                      Cancel
+                      {isAuthenticated ? 'Use This Template' : 'Sign Up to Use Template'}
                     </button>
                     <button
-                      type="submit"
-                      className="px-6 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#1A1C1E] hover:bg-[#58828B] text-white transition cursor-pointer"
+                      type="button"
+                      onClick={() => setPreviewTemplate(null)}
+                      className="w-9 h-9 rounded-full bg-[#F4F6F7] hover:bg-[#E8ECEF] flex items-center justify-center text-gray-700 transition cursor-pointer"
+                      aria-label="Close preview"
                     >
-                      Launch Lexicon Editor
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
-                </form>
+                </div>
 
-                {modalSubmitted && (
-                  <div className="mt-4 p-3.5 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-medium">
-                    Workspace initialized! Opening your Lexicon resume studio...
+                <div className="flex-1 overflow-y-auto p-6 flex justify-center">
+                  <div className="w-full max-w-[794px] bg-white shadow-xl rounded-xl overflow-hidden border border-zinc-200">
+                    <ResumeOutput
+                      data={SAMPLE_RESUME_DATA}
+                      template={previewTemplate.id}
+                      visual={{
+                        accentColor: previewTemplate.accentColor,
+                        fontFamily: previewTemplate.fontFamily,
+                        fontSize: previewTemplate.fontSize,
+                      }}
+                      isMock
+                    />
                   </div>
-                )}
+                </div>
               </motion.div>
             </motion.div>
           )}

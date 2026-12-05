@@ -73,6 +73,7 @@ export default function App() {
       return null;
     }
   });
+  const [authChecking, setAuthChecking] = useState(Boolean(supabase));
   const [activeTab, setActiveTab] = useState('content');
   const [isCompiling, setIsCompiling] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
@@ -332,13 +333,23 @@ export default function App() {
     };
 
     supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) applySession(data.session);
+      if (data?.session) {
+        applySession(data.session);
+      }
+      if (active) setAuthChecking(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('recovery');
+        setView('auth');
+        if (active) setAuthChecking(false);
+        return;
+      }
       if (session) {
         applySession(session);
       }
+      if (active) setAuthChecking(false);
     });
 
     return () => {
@@ -419,9 +430,29 @@ export default function App() {
   if (view === 'landing') {
     return (
       <LandingPage
-        onStart={() => navigateTo('dashboard')}
+        isAuthenticated={Boolean(user)}
+        onStart={() => navigateTo(user ? 'dashboard' : 'auth', 'signup')}
         onSignIn={() => navigateTo('auth', 'signin')}
         onSignUp={() => navigateTo('auth', 'signup')}
+      />
+    );
+  }
+
+  // Enforce strict authentication for /dashboard and /profile
+  if ((view === 'dashboard' || view === 'profile') && !user) {
+    if (authChecking) {
+      return (
+        <div className="min-h-screen bg-[#F4F6F7] flex flex-col items-center justify-center p-6 text-center">
+          <div className="w-10 h-10 rounded-full border-2 border-[#58828B]/30 border-t-[#58828B] animate-spin mb-3" />
+          <p className="text-xs font-bold uppercase tracking-widest text-[#5A6068]">Restoring Session...</p>
+        </div>
+      );
+    }
+    return (
+      <AuthPage
+        initialMode="signin"
+        onBack={() => navigateTo('landing')}
+        onAuthSuccess={handleAuthSuccess}
       />
     );
   }
@@ -496,12 +527,12 @@ export default function App() {
   }
 
   const allTabs = [
-    { id: 'import', icon: Upload, label: 'Smart Import' },
-    { id: 'content', icon: FileText, label: 'Master Content' },
-    { id: 'templates', icon: Layout, label: 'Visual Engine' },
-    { id: 'ats', icon: Target, label: 'ATS Diagnostics' },
-    { id: 'history', icon: History, label: 'Version History' },
-    { id: 'ai', icon: Sparkles, label: 'AI LaTeX' },
+    { id: 'import', icon: Upload, label: 'Smart Import', mobileLabel: 'Import' },
+    { id: 'content', icon: FileText, label: 'Master Content', mobileLabel: 'Edit' },
+    { id: 'templates', icon: Layout, label: 'Visual Engine', mobileLabel: 'Templates' },
+    { id: 'ats', icon: Target, label: 'ATS Diagnostics', mobileLabel: 'ATS' },
+    { id: 'history', icon: History, label: 'Version History', mobileLabel: 'History' },
+    { id: 'ai', icon: Sparkles, label: 'AI LaTeX', mobileLabel: 'AI' },
   ];
   const tabs = allTabs.filter((t) => adminConfig.features[t.id] !== false);
   const currentTab = tabs.some((t) => t.id === activeTab) ? activeTab : tabs[0]?.id || 'content';
@@ -571,7 +602,7 @@ export default function App() {
       )}
 
       {/* ── Main Content ── */}
-      <main className={`flex-1 overflow-y-auto scroll-smooth relative ${isMobile ? 'pb-mobile-nav' : ''}`}>
+      <main className={`flex-1 overflow-y-auto scroll-smooth relative ${isMobile ? 'pb-24' : ''}`}>
         {/* Desktop Header */}
         {!isMobile && (
           <header className="h-20 bg-white/80 backdrop-blur-md border-b border-zinc-100 px-10 flex items-center justify-end sticky top-0 z-10">
@@ -609,15 +640,25 @@ export default function App() {
 
         {/* Mobile Header */}
         {isMobile && (
-          <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#E8ECEF] px-4 flex items-center justify-between sticky top-0 z-10">
-            <div className="flex items-center gap-2" onClick={() => navigateTo('landing')}>
+          <header className="h-14 bg-white/95 backdrop-blur-md border-b border-[#E8ECEF] px-3.5 flex items-center justify-between sticky top-0 z-20">
+            <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigateTo('landing')}>
               <div className="w-8 h-8 bg-[#1A1C1E] rounded-full flex items-center justify-center shadow-sm">
                 <span className="text-white font-serif italic text-sm leading-none pr-0.5">L</span>
               </div>
               <span className="text-sm font-bold tracking-tight text-[#1A1C1E]">Lexicon.</span>
             </div>
-            <div className="flex items-center gap-2">
-              <button 
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview(true)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EEF3F4] text-[#1A1C1E] text-xs font-bold active:bg-[#DCE6E8] transition-colors"
+                aria-label="Preview Resume"
+              >
+                <Eye className="w-3.5 h-3.5 text-[#58828B]" />
+                Preview
+              </button>
+              <button
+                type="button"
                 onClick={() => { saveVersion(); setActiveTab('history'); }}
                 className="p-2 rounded-lg bg-zinc-100 text-zinc-600 active:bg-zinc-200 transition-colors"
                 aria-label="Save Version"
@@ -626,13 +667,22 @@ export default function App() {
               </button>
               {adminConfig.features.exportPdf !== false && (
                 <button
+                  type="button"
                   onClick={handleExportPDF}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 text-white text-xs font-bold active:bg-black transition-colors"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-bold active:bg-black transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   PDF
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => navigateTo('profile')}
+                className="w-8 h-8 rounded-full bg-[#1A1C1E] text-white text-xs font-bold flex items-center justify-center shrink-0"
+                aria-label="Profile"
+              >
+                {(user?.name || resumeData.personalInfo.fullName || 'U').charAt(0).toUpperCase()}
+              </button>
             </div>
           </header>
         )}
@@ -755,8 +805,8 @@ export default function App() {
                 }`}
               >
                 <Icon className={`w-5 h-5 ${isActive ? 'text-zinc-900' : ''}`} />
-                <span className={`text-[9px] font-bold truncate max-w-full ${isActive ? 'text-zinc-900' : 'text-zinc-400'}`}>
-                  {tab.label.split(' ')[0]}
+                <span className={`text-[10px] font-bold truncate max-w-full ${isActive ? 'text-zinc-900' : 'text-zinc-400'}`}>
+                  {tab.mobileLabel || tab.label.split(' ')[0]}
                 </span>
                 {isActive && <div className="w-1 h-1 rounded-full bg-zinc-900 mt-0.5" />}
               </button>
@@ -786,22 +836,35 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sheet header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-zinc-200">
-              <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between px-4 py-3.5 bg-white border-b border-zinc-200">
+              <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-zinc-100 flex items-center justify-center">
                   <Cpu className={`w-4 h-4 ${isCompiling ? 'text-indigo-600 animate-spin' : 'text-zinc-500'}`} />
                 </div>
                 <div>
                   <p className="text-xs font-black tracking-tight">Live Preview</p>
-                  <p className="text-[10px] text-zinc-400 font-medium">{isCompiling ? 'Rendering...' : 'Render Stable'}</p>
+                  <p className="text-[10px] text-zinc-400 font-medium">{pageCapacity > 0 ? `${pageCapacity}% A4 Fill` : 'Render Stable'}</p>
                 </div>
               </div>
-              <button 
-                onClick={() => setShowMobilePreview(false)}
-                className="w-10 h-10 rounded-xl bg-zinc-100 flex items-center justify-center active:bg-zinc-200 transition-colors"
-              >
-                <X className="w-5 h-5 text-zinc-500" />
-              </button>
+              <div className="flex items-center gap-2">
+                {adminConfig.features.exportPdf !== false && (
+                  <button
+                    type="button"
+                    onClick={handleExportPDF}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 text-white text-xs font-bold active:bg-black"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export PDF
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowMobilePreview(false)}
+                  className="w-9 h-9 rounded-xl bg-zinc-100 flex items-center justify-center active:bg-zinc-200 transition-colors"
+                >
+                  <X className="w-5 h-5 text-zinc-500" />
+                </button>
+              </div>
             </div>
 
             {/* Sheet content — resume preview */}
